@@ -12,6 +12,10 @@ Add an image or video with the button under a draft, or paste or drop one on the
 
 "Download" gives you the text, the image or video, or everything as a zip: the text, each platform's own version of it, and all images and videos. The button for the image can also copy it. Browsers don't allow copying a video.
 
+## Post date
+
+"Post date" above a draft sets the day, and a time if you like, that you plan to post it. The list shows it, and the previews show it the way each platform writes dates. It is only a plan: Drafta never posts anything.
+
 ## Formatting
 
 The Draft tab has bold, lists, links and so on, and takes Markdown as you type. Social posts are plain text, so there:

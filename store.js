@@ -5,6 +5,7 @@
 //   folder?,      a folder is only a name, and exists while a draft is in it
 //   text, title, to, image,      the main version, which the Draft tab shows. image is an id, see files.js
 //   rich?,        the main text with its formatting, see rich.js
+//   date?,        when the user plans to post it, see dates.js
 //   platform?,    what the draft was started for, if anything
 //   variants: { [platform]: { field: change } },      only what differs from the main version, see content()
 //   versions: [{ id, saved, platform, text, rich, title, to, image, variants }],
@@ -158,7 +159,7 @@ export { newId }
 // What a platform shows. A variation follows the main version except for its own changes:
 // { value } replaces a field, and { base, text } is an edit of base, reapplied to the main text as that changes.
 export function content(draft, platform = MAIN) {
-  const shown = { platform }
+  const shown = { platform, date: draft.date }
   for (const field of FIELDS) {
     const main = draft[field] ?? ''
     const own = platform === MAIN ? undefined : draft.variants[platform]?.[field]
@@ -208,7 +209,7 @@ export function standsAlone(draft, platform) {
 // Puts what a platform shows in the main version. Other platforms with a version of their own keep showing the same.
 export function makeMain(draft, platform) {
   const shown = variations(draft).filter(p => p !== platform).map(p => content(draft, p))
-  const { platform: _, ...fields } = content(draft, platform)
+  const { platform: _, date, ...fields } = content(draft, platform)
   Object.assign(draft, fields, { variants: {}, rich: undefined })
   for (const { platform: other, ...fields } of shown)
     for (const field of FIELDS) setField(draft, other, field, fields[field])

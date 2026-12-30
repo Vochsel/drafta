@@ -14,14 +14,18 @@ export function openMenu(at, items, title) {
   fillMenu(items, title)
   if (!menu.matches(':popover-open')) menu.showPopover()
   play('open')
-  const box = button?.getBoundingClientRect()
-  const { offsetWidth: width, offsetHeight: height } = menu, gap = 8
+  place(menu, button?.getBoundingClientRect(), at)
+  button?.setAttribute('aria-expanded', 'true')
+}
+
+// Puts something under a button's box, or at a point, wherever there is room.
+export function place(node, box, at) {
+  const { offsetWidth: width, offsetHeight: height } = node, gap = 8
   const x = box ? box.right - width < gap ? box.left : box.right - width : at.x + width > innerWidth - gap ? at.x - width : at.x
   const under = box ? box.bottom + 6 : at.y
   const y = under + height <= innerHeight - gap ? under : (box ? box.top - 6 : at.y) - height
-  menu.style.left = Math.max(gap, Math.min(x, innerWidth - width - gap)) + 'px'
-  menu.style.top = Math.max(gap, Math.min(y, innerHeight - height - gap)) + 'px'
-  button?.setAttribute('aria-expanded', 'true')
+  node.style.left = Math.max(gap, Math.min(x, innerWidth - width - gap)) + 'px'
+  node.style.top = Math.max(gap, Math.min(y, innerHeight - height - gap)) + 'px'
 }
 
 // Where a right-click's menu goes. The keyboard's menu key gives no useful position.

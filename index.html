@@ -13,6 +13,7 @@
 <link rel="modulepreload" href="juice.js">
 <link rel="modulepreload" href="history.js">
 <link rel="modulepreload" href="menu.js">
+<link rel="modulepreload" href="dates.js">
 <link rel="modulepreload" href="preview.js">
 <link rel="modulepreload" href="files.js">
 <link rel="modulepreload" href="media.js">
@@ -105,6 +106,7 @@
     <div id="work">
       <div id="title">
         <input id="draft-name" aria-label="Draft name" title="Only you see this name" maxlength="100" autocomplete="off">
+        <button id="date" class="quiet" aria-haspopup="dialog" aria-expanded="false"><svg class="icon line"><use href="#i-calendar"/></svg><span></span></button>
         <button id="move" class="quiet" aria-haspopup="menu" aria-expanded="false" aria-label="Move to a folder" title="Move to a folder"><svg class="icon line"><use href="#i-folder"/></svg></button>
         <button id="delete" class="quiet" aria-label="Delete draft" title="Delete draft"><svg class="icon line"><use href="#i-trash"/></svg></button>
       </div>
@@ -236,6 +238,15 @@
 </main>
 
 <div id="menu" role="menu" popover></div>
+<div id="dates" role="dialog" aria-label="Post date" popover>
+  <div>
+    <header><button class="back" aria-label="Previous month"><svg class="icon line"><use href="#i-next"/></svg></button><strong class="month" aria-live="polite"></strong><button class="on" aria-label="Next month"><svg class="icon line"><use href="#i-next"/></svg></button></header>
+    <div class="names" aria-hidden="true"></div>
+    <div class="days" role="group" aria-label="Day"></div>
+    <footer><button class="today">Today</button><button class="remove">Remove</button></footer>
+  </div>
+  <div class="times" role="group" aria-label="Time"></div>
+</div>
 <div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
 <input id="file" type="file" accept="image/*" hidden>
 <input id="board-file" type="file" accept="image/*,video/*" multiple hidden>
@@ -259,6 +270,7 @@
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5.500 12h13M12 5.500v13"/></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.500v13l10.500-6.500z"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 6v12M15.500 6v12"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10h17M8 3v4M16 3v4"/></symbol>
 <symbol id="i-none" viewBox="0 0 24 24"></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path d="M10 7l5 5-5 5"/></symbol>
 <symbol id="i-board" viewBox="0 0 24 24"><rect x="3.500" y="4.500" width="17" height="15" rx="2.500"/><path d="M7.500 8.500h4.500v5H7.500zM15.500 9v2.500M12 16.500h4.500"/></symbol>
@@ -321,26 +333,26 @@
 <template id="t-x">
   <button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button>
   <div class="body">
-    <div class="who"><input data-field="name" aria-label="Your name" placeholder="Your name" autocomplete="off" spellcheck="false"><span class="dim">@</span><input data-field="handle" aria-label="Your handle" placeholder="handle" autocomplete="off" spellcheck="false"><span class="dim">· now</span><svg><use href="#i-dots"/></svg></div>
+    <div class="who"><input data-field="name" aria-label="Your name" placeholder="Your name" autocomplete="off" spellcheck="false"><span class="dim">@</span><input data-field="handle" aria-label="Your handle" placeholder="handle" autocomplete="off" spellcheck="false"><span class="dim">· <time data-style="short">now</time></span><svg><use href="#i-dots"/></svg></div>
     <div class="grow"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Post text" placeholder="What’s happening?"></textarea></div>
     <button class="media" data-pick="image" aria-label="Set the image"></button>
     <div class="actions"><svg><use href="#i-reply"/></svg><svg><use href="#i-repost"/></svg><svg><use href="#i-heart"/></svg><svg><use href="#i-views"/></svg><span><svg><use href="#i-bookmark"/></svg><svg><use href="#i-upload"/></svg></span></div>
   </div>
 </template>
 <template id="t-linkedin">
-  <div class="top"><button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button><div class="who"><input data-field="name" aria-label="Your name" placeholder="Your name" autocomplete="off" spellcheck="false"><input data-field="headline" aria-label="Your headline" placeholder="Your headline" autocomplete="off" spellcheck="false"><span class="dim">Now · <svg><use href="#i-globe"/></svg></span></div><svg><use href="#i-dots"/></svg></div>
+  <div class="top"><button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button><div class="who"><input data-field="name" aria-label="Your name" placeholder="Your name" autocomplete="off" spellcheck="false"><input data-field="headline" aria-label="Your headline" placeholder="Your headline" autocomplete="off" spellcheck="false"><span class="dim"><time data-style="short">Now</time> · <svg><use href="#i-globe"/></svg></span></div><svg><use href="#i-dots"/></svg></div>
   <div class="grow"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Post text" placeholder="What do you want to talk about?"></textarea></div>
   <button class="media" data-pick="image" aria-label="Set the image"></button>
   <div class="actions"><span><svg><use href="#i-like"/></svg>Like</span><span><svg><use href="#i-comment"/></svg>Comment</span><span><svg><use href="#i-repost"/></svg>Repost</span><span><svg><use href="#i-send"/></svg>Send</span></div>
 </template>
 <template id="t-facebook">
-  <div class="top"><button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button><div class="who"><input data-field="name" aria-label="Your name" placeholder="Your name" autocomplete="off" spellcheck="false"><span class="dim">Just now · <svg><use href="#i-globe"/></svg></span></div><svg><use href="#i-dots"/></svg><svg><use href="#i-close"/></svg></div>
+  <div class="top"><button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button><div class="who"><input data-field="name" aria-label="Your name" placeholder="Your name" autocomplete="off" spellcheck="false"><span class="dim"><time data-style="time">Just now</time> · <svg><use href="#i-globe"/></svg></span></div><svg><use href="#i-dots"/></svg><svg><use href="#i-close"/></svg></div>
   <div class="grow"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Post text" placeholder="What’s on your mind?"></textarea></div>
   <button class="media" data-pick="image" aria-label="Set the image"></button>
   <div class="actions"><span><svg><use href="#i-like"/></svg>Like</span><span><svg><use href="#i-bubble"/></svg>Comment</span><span><svg><use href="#i-forward"/></svg>Share</span></div>
 </template>
 <template id="t-instagram">
-  <div class="top"><button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button><div class="who"><input data-field="handle" aria-label="Your handle" placeholder="handle" autocomplete="off" spellcheck="false"><span class="dim">• now</span></div><svg><use href="#i-dots"/></svg></div>
+  <div class="top"><button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button><div class="who"><input data-field="handle" aria-label="Your handle" placeholder="handle" autocomplete="off" spellcheck="false"><span class="dim">• <time data-style="long">now</time></span></div><svg><use href="#i-dots"/></svg></div>
   <button class="media" data-pick="image" aria-label="Set the image"></button>
   <div class="actions"><svg><use href="#i-heart"/></svg><svg><use href="#i-bubble"/></svg><svg><use href="#i-plane"/></svg><svg><use href="#i-bookmark"/></svg></div>
   <div class="caption"><b class="user"></b><div class="grow"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Caption" placeholder="Write a caption…"></textarea></div></div>
@@ -363,7 +375,7 @@
   <div class="grow title"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="title" aria-label="Video title" placeholder="Add a title"></textarea></div>
   <div class="top"><button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button><div class="who"><input data-field="name" aria-label="Your name" placeholder="Your name" autocomplete="off" spellcheck="false"><span class="dim">No subscribers</span></div><span class="pill dark">Subscribe</span>
     <span class="end"><span class="pill"><svg><use href="#i-like"/></svg>0<i></i><svg><use href="#i-dislike"/></svg></span><span class="pill share"><svg><use href="#i-forward"/></svg>Share</span><span class="pill round"><svg><use href="#i-dots"/></svg></span></span></div>
-  <div class="description"><b>No views&nbsp; Just now</b><div class="grow"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Description" placeholder="Tell viewers about your video"></textarea></div></div>
+  <div class="description"><b>No views&nbsp; <time data-style="year">Just now</time></b><div class="grow"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Description" placeholder="Tell viewers about your video"></textarea></div></div>
 </template>
 <template id="t-gmail">
   <div class="bar-top"><span>New Message</span><svg><use href="#i-min"/></svg><svg><use href="#i-expand"/></svg><svg><use href="#i-close"/></svg></div>

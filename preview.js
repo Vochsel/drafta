@@ -2,6 +2,7 @@
 import { PLATFORMS } from './store.js'
 import { $, el, fill } from './dom.js'
 import { drawMedia } from './media.js'
+import { postDate } from './dates.js'
 
 export const PROFILE = ['name', 'handle', 'headline']
 const pickProfile = profile => Object.fromEntries(PROFILE.map(field => [field, profile[field]]))
@@ -31,6 +32,11 @@ export function drawPost(post, shown, profile, hint = 'Add image or video') {
   for (const user of post.querySelectorAll('.user')) {
     user.textContent = profile.handle || 'handle'
     post.style.setProperty('--user', user.offsetWidth + 5 + 'px')
+  }
+  // What it would say once it is posted. Without a date that is just now.
+  for (const time of post.querySelectorAll('time')) {
+    time.dataset.now ??= time.textContent
+    time.textContent = shown.date ? postDate[time.dataset.style](shown.date) : time.dataset.now
   }
   renderAvatars(post, profile)
   for (const media of post.querySelectorAll('.media')) drawMedia(media, shown.image, hint)

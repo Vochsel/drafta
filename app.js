@@ -5,6 +5,7 @@ import {
 import { openLink, promptFor, registerTools } from './ai.js'
 import { diff } from './text.js'
 import { undo, redo, undoNext, setPlace } from './history.js'
+import { openDates, shortDate, fullDate } from './dates.js'
 import { openMenu, menuPlace } from './menu.js'
 import { $, el, icon, fill, toast, copy, FULL } from './dom.js'
 import { kindOf, drawMedia, togglePlay, stopHidden, shrink, takeMedia, mediaIn, mediaActions, downloadAll, downloadText } from './media.js'
@@ -51,6 +52,9 @@ function render() {
   const shown = content(draft, view)
   $('#draft-name').placeholder = firstLine(draft) || 'Name this draft'
   if ($('#draft-name').value !== (draft.name ?? '')) $('#draft-name').value = draft.name ?? ''
+  $('#date span').textContent = draft.date ? fullDate(draft.date) : 'Post date'
+  $('#date').classList.toggle('set', !!draft.date)
+  $('#date').title = draft.date ? 'Change the post date' : 'Plan when to post this'
   renderPlatforms(draft)
   const isMain = view === MAIN
   $('#write').hidden = !isMain
@@ -114,7 +118,7 @@ function renderList(data, drafts) {
     const name = heading(draft) || 'Empty draft'
     const [main = el('span', {}, icon('i-doc')), ...others] = platformIcons(draft)
     const button = el('button', { onclick: () => onBoard ? placeDraft(draft.id) : select(draft.id), draggable: true, title: name },
-      main, el('strong', {}, name), el('small', {}, ...others))
+      main, el('strong', {}, name), el('small', {}, ...draft.date ? [el('span', { title: `Planned for ${fullDate(draft.date)}` }, shortDate(draft.date))] : [], ...others))
     if (waiting) {
       const text = `${waiting} suggestion${waiting > 1 ? 's' : ''}`
       const badge = el('span', { className: 'badge', title: text }, waiting)
@@ -152,7 +156,7 @@ function renderList(data, drafts) {
   }
 
   // Rebuilt only when something in it changed, which typing mostly does not.
-  const drawn = JSON.stringify([selected, onBoard && [...onBoard], data.folded, drafts.map(d => [d.id, d.folder, heading(d), usedPlatforms(d), d.suggestions.length])])
+  const drawn = JSON.stringify([selected, onBoard && [...onBoard], data.folded, drafts.map(d => [d.id, d.folder, d.date, heading(d), usedPlatforms(d), d.suggestions.length])])
   if (drawn === drawnList) return
   drawnList = drawn
   const focused = $('#list').contains(document.activeElement) && document.activeElement.dataset.key
@@ -465,6 +469,12 @@ for (const area of [$('#post'), $('#write'), $('#profile-dialog')]) {
   area.addEventListener('input', typed)
   area.addEventListener('click', clicked)
 }
+// Planning a draft doesn't count as an edit of it.
+const pickDate = () => {
+  const id = selected
+  openDates($('#date'), current(load()).date, date => update(data => { data.drafts.find(d => d.id === id).date = date }, { key: 'date' }))
+}
+$('#date').onclick = pickDate
 $('#move').onclick = ({ currentTarget }) => openMenu(currentTarget, folderChoices(current(load())), 'Folder')
 
 $('#folder-cancel').onclick = () => $('#folder-dialog').close()
@@ -629,6 +639,7 @@ $('#list').oncontextmenu = event => {
     ...side === 'board' ? [{ label: 'Open', icon: 'i-doc', run: () => select(draft.id) }]
       : [{ label: 'Put on the board', icon: 'i-board', run: () => { side = 'board'; render(); placeDraft(draft.id) } }],
     { label: 'Rename', icon: 'i-edit', run: () => rename(draft.id) },
+    { label: draft.date ? 'Change post date' : 'Set post date', icon: 'i-calendar', run: () => { select(draft.id, draft.id === selected ? view : null); pickDate() } },
     { label: 'Move to folder', icon: 'i-folder', items: folderChoices(draft) },
     { label: 'Duplicate', icon: 'i-copy', run: () => duplicate(draft.id) },
     { label: 'Download', icon: 'i-download', items: downloads(draft, content(draft)) },

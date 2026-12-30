@@ -166,6 +166,9 @@ button:has(> .line) { display: inline-flex; align-items: center; gap: 7px; }
 .welcome { max-width: 460px; margin: 14vh auto 0; text-align: center; color: var(--dim); font-size: 16px; }
 .welcome h2 { margin: 12px 0 0; font-size: 26px; font-weight: 900; color: var(--ink); }
 .welcome p { margin: 8px 0 22px; }
+#date { display: flex; align-items: center; gap: 7px; padding: 7px 11px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+#date:is(:hover, [aria-expanded=true]) { background: var(--panel); color: var(--ink); }
+#date.set { background: var(--tint); color: var(--ink); }
 #move, #delete, #delete-skill { padding: 8px; }
 #move:hover, #delete:hover, #delete-skill:hover { background: var(--panel); }
 #move:is(:hover, [aria-expanded=true]) { color: var(--ink); }
@@ -287,6 +290,26 @@ body:has(#board:not([hidden])) #toast { bottom: 84px; }
 #menu .danger, #menu .danger .icon:not([class*=b-]) { color: var(--bad); }
 #menu hr { margin: 6px 10px; border: 0; border-top: 1px solid var(--line); }
 
+#dates { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); color: var(--ink); box-shadow: 0 12px 40px #0003; }
+#dates:popover-open { display: flex; }
+#dates > div:first-child { width: 292px; padding: 14px; }
+#dates button { padding: 0; border: 0; border-radius: 10px; background: none; font-weight: 700; }
+#dates button:not([aria-pressed=true]):hover { background: var(--bg); }
+#dates header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+#dates header button { display: grid; place-items: center; width: 34px; height: 34px; color: var(--dim); }
+#dates .back .icon { rotate: 180deg; }
+#dates .month { font-weight: 900; font-size: 16px; }
+#dates :is(.names, .days) { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+#dates .names { margin-bottom: 4px; font-size: 12px; font-weight: 700; color: var(--dim); }
+#dates .days { grid-auto-rows: 36px; min-height: 226px; align-content: start; font-variant-numeric: tabular-nums; }
+#dates .other { color: var(--dim); font-weight: 500; }
+#dates [aria-current]:not([aria-pressed=true]) { box-shadow: inset 0 0 0 2px var(--brand); }
+#dates [aria-pressed=true] { background: var(--brand); color: #262238; font-weight: 900; }
+#dates footer { display: flex; justify-content: space-between; margin-top: 6px; }
+#dates footer button { padding: 6px 12px; color: var(--link); }
+#dates .times { position: relative; contain: size; width: 104px; padding: 8px; overflow-y: auto; border-left: 1px solid var(--line); scrollbar-width: thin; }
+#dates .times button { display: block; width: 100%; padding: 7px 4px; font-size: 14px; white-space: nowrap; }
+
 /* The board fills everything beside the sidebar. */
 main:has(> #board:not([hidden])) { padding: 0; }
 #board { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; background: radial-gradient(circle, color-mix(in oklab, var(--dim), transparent 62%) 1.200px, transparent 1.500px) 0 0 / 24px 24px; }
@@ -392,7 +415,7 @@ h1 .mascot { cursor: pointer; }
   dialog, #look { transition: opacity .2s, translate .3s cubic-bezier(.3, 1.400, .5, 1), scale .3s cubic-bezier(.3, 1.400, .5, 1), overlay .2s allow-discrete, display .2s allow-discrete; }
   dialog:not([open]), #look:not(:popover-open) { opacity: 0; translate: 0 12px; scale: .96; }
   @starting-style { dialog[open], #look:popover-open { opacity: 0; translate: 0 16px; scale: .94; } }
-  #menu:popover-open { animation: unfold .18s cubic-bezier(.2, .9, .3, 1.200); }
+  #menu:popover-open, #dates:popover-open { animation: unfold .18s cubic-bezier(.2, .9, .3, 1.200); }
   @keyframes unfold { from { opacity: 0; scale: .94; translate: 0 -6px; } }
   .item .face, .item .paper, .item.sticker svg, .item.image .media { transition: rotate .2s, scale .2s; }
   .dragging:not(.ink) > :is(.face, .paper, .media, svg) { rotate: 1.200deg; scale: 1.020; }
@@ -422,6 +445,15 @@ h1 .mascot { cursor: pointer; }
   #write [data-field=title] { padding: 16px 16px 0; }
   #write .media { margin: 0 16px 16px; max-width: calc(100% - 32px); }
   #draft-name { font-size: 20px; }
+  /* The calendar on top, with the times in a row under it. */
+  #dates:popover-open { display: block; }
+  #dates .times { display: flex; contain: none; width: 292px; overflow: auto hidden; border-left: 0; border-top: 1px solid var(--line); }
+  #dates .times button { flex: none; width: auto; padding: 8px 11px; }
+  #date:not(.set) span { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
+  #date { padding: 8px; }
+  #title:has(#date.set) { flex-wrap: wrap; }
+  #title:has(#date.set) #draft-name { flex-basis: 100%; }
+  #date.set { margin-right: auto; }
   .rows li > div { flex-wrap: wrap; }
   .rows li > div input { flex: 1; min-width: 0; }
   .rows li > div .path { flex-basis: 100%; }

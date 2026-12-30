@@ -65,6 +65,7 @@ const always = ['text', 'length', 'hasImage', 'hasVideo']
 const draftShape = object({
   id: string('Draft id'),
   name: string('What the user calls this draft. It is not part of the post.'),
+  postDate: string('When the user plans to post it, in their own time zone, such as 2027-01-05 or 2027-01-05T09:00. Drafta itself never posts.'),
   ...shown,
   platform: { ...platform, description: 'What the draft was started for, if anything in particular' },
   variations: {
@@ -80,7 +81,7 @@ function describe(draft) {
     const { count, limit } = about(platform ?? MAIN)
     return { platform, title: title || undefined, to: to || undefined, text, length: count(text), limit, hasImage: kindOf(image) === 'image', hasVideo: kindOf(image) === 'video' }
   }
-  return JSON.parse(JSON.stringify({ id: draft.id, name: draft.name?.trim() || undefined, ...describeAs(draft.platform, MAIN), variations: variations(draft).map(p => describeAs(p)) }))
+  return JSON.parse(JSON.stringify({ id: draft.id, name: draft.name?.trim() || undefined, postDate: draft.date, ...describeAs(draft.platform, MAIN), variations: variations(draft).map(p => describeAs(p)) }))
 }
 
 const skillShape = object({
