@@ -1,7 +1,8 @@
 // Drafts live in this browser's localStorage and nowhere else.
 // { profile, folded: [names of closed folders], drafts: [draft], skills: [see skills.js] }
 // draft: {
-//   id, updated, folder?,      a folder is only a name, and exists while a draft is in it
+//   id, updated, name?,      only for the user, not part of the post
+//   folder?,      a folder is only a name, and exists while a draft is in it
 //   platform, text, title, to, image,      the main version. image is an id, see getBlob()
 //   variants: { [platform]: { field: change } },      only what differs from the main version, see content()
 //   versions: [{ id, saved, platform, text, title, to, image, variants }],
@@ -233,7 +234,7 @@ function checkPlatform(platform) {
 
 export function createDraft({ platform = 'x', ...values } = {}) {
   checkPlatform(platform)
-  const { note, ...fields } = given(values, ['text', 'title', 'to', 'note'])
+  const { note, ...fields } = given(values, ['text', 'title', 'to', 'note', 'name'])
   return update(data => {
     const draft = {
       id: newId(), platform, text: '', ...fields, updated: Date.now(),

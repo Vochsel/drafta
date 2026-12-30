@@ -59,6 +59,7 @@ const shown = {
 const always = ['platform', 'text', 'length', 'hasImage']
 const draftShape = object({
   id: string('Draft id'),
+  name: string('What the user calls this draft. It is not part of the post.'),
   ...shown,
   variations: {
     type: 'array',
@@ -73,7 +74,7 @@ function describe(draft) {
     const { count, limit } = PLATFORMS[platform]
     return { platform, title: title || undefined, to: to || undefined, text, length: count(text), limit, hasImage: !!image }
   }
-  return JSON.parse(JSON.stringify({ id: draft.id, ...about(draft.platform), variations: variations(draft).map(about) }))
+  return JSON.parse(JSON.stringify({ id: draft.id, name: draft.name?.trim() || undefined, ...about(draft.platform), variations: variations(draft).map(about) }))
 }
 
 const skillShape = object({
@@ -128,6 +129,7 @@ const TOOLS = [
       text: string('Post text, caption, video description or email body. Plain text with line breaks.'),
       title,
       to: string('Email recipients, for gmail and outlook'),
+      name: string('Optional short name to find the draft by. It is not part of the post.'),
     }, ['platform', 'text']),
     outputSchema: draftShape,
     execute: input => {

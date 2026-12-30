@@ -17,9 +17,6 @@
 .grow textarea { width: 100%; height: 100%; resize: none; background: none; color: transparent; caret-color: var(--fg); overflow: hidden; outline: none; }
 .grow textarea::selection { background: light-dark(#7bb8f588, #3f74ad99); }
 .grow b { font-weight: inherit; color: var(--a); }
-.grow .more { display: none; position: absolute; right: 0; bottom: 0; padding-left: 28px; background: linear-gradient(90deg, transparent, var(--card) 24px); color: var(--soft); pointer-events: none; }
-.clamp:not(:focus-within) .mirror { max-height: calc(var(--lines) * 1lh); overflow: hidden; }
-.clamp.cut:not(:focus-within) .more { display: block; }
 
 #post.x { --card: light-dark(#fff, #000); --fg: light-dark(#000, #e7e9ea); --soft: light-dark(#666, #71767b); --a: light-dark(#1d9bf0, #1d9bf0); width: 598px; border: 1px solid light-dark(#eff3f4, #2f3336); padding: 12px 16px; display: flex; gap: 8px; font: 15px/20px TwitterChirp, var(--system); }
 .x .body { flex: 1; min-width: 0; }
@@ -31,7 +28,7 @@
 .x .actions { margin-top: 12px; justify-content: space-between; color: var(--soft); }
 .x .actions span { gap: 16px; }
 
-#post.linkedin { --card: light-dark(#fff, #1b1f23); --fg: light-dark(#000000e6, #ffffffe6); --soft: light-dark(#00000099, #ffffff99); --a: light-dark(#0a66c2, #71b7fb); --lines: 3; width: 555px; border: 1px solid light-dark(#dfdeda, #38434f); border-radius: 8px; padding-top: 12px; font: 14px/20px var(--system); }
+#post.linkedin { --card: light-dark(#fff, #1b1f23); --fg: light-dark(#000000e6, #ffffffe6); --soft: light-dark(#00000099, #ffffff99); --a: light-dark(#0a66c2, #71b7fb); width: 555px; border: 1px solid light-dark(#dfdeda, #38434f); border-radius: 8px; padding-top: 12px; font: 14px/20px var(--system); }
 .linkedin .top { padding: 0 16px; gap: 8px; align-items: flex-start; }
 #post.linkedin .avatar { width: 48px; height: 48px; }
 .linkedin .who { flex: 1; flex-direction: column; align-items: flex-start !important; font-size: 12px; line-height: 16px; }
@@ -44,18 +41,17 @@
 .linkedin .actions { margin: 4px 12px 0; padding: 4px 0; border-top: 1px solid light-dark(#e8e8e8, #38434f); color: var(--soft); font-weight: 600; }
 .linkedin .actions span { flex: 1; justify-content: center; gap: 6px; height: 40px; }
 
-#post.facebook { --card: light-dark(#fff, #252728); --fg: light-dark(#080809, #e2e5e9); --soft: light-dark(#65686c, #b0b3b8); --a: light-dark(#0064d1, #5aa7ff); --lines: 5; width: 500px; border-radius: 8px; box-shadow: 0 1px 2px #0003; padding-top: 12px; font: 15px/20px system-ui, var(--system); }
+#post.facebook { --card: light-dark(#fff, #252728); --fg: light-dark(#080809, #e2e5e9); --soft: light-dark(#65686c, #b0b3b8); --a: light-dark(#0064d1, #5aa7ff); width: 500px; border-radius: 8px; box-shadow: 0 1px 2px #0003; padding-top: 12px; font: 15px/20px system-ui, var(--system); }
 .facebook .top { padding: 0 16px; gap: 8px; color: var(--soft); }
 .facebook .top > svg { width: 22px; height: 22px; margin-left: 6px; }
 .facebook .who { flex: 1; flex-direction: column; align-items: flex-start !important; color: var(--fg); font-size: 13px; line-height: 16px; }
 .facebook .who [data-field=name] { font-size: 15px; line-height: 20px; font-weight: 600; }
 .facebook .who svg { width: 12px; height: 12px; vertical-align: -1px; }
 .facebook .grow { margin: 8px 16px 12px; }
-.facebook .more { color: var(--fg); font-weight: 600; }
 .facebook .actions { margin: 0 16px; padding: 4px 0; border-top: 1px solid light-dark(#ced0d4, #3e4042); color: var(--soft); font-weight: 600; }
 .facebook .actions span { flex: 1; justify-content: center; gap: 8px; height: 32px; }
 
-#post.instagram { --card: light-dark(#fff, #0c1014); --fg: light-dark(#000, #f5f5f5); --soft: light-dark(#737373, #a8a8a8); --a: light-dark(#4150f7, #85a1ff); --lines: 2; width: 470px; font: 14px/18px var(--system); background: var(--card); padding: 0 1px 12px; }
+#post.instagram { --card: light-dark(#fff, #0c1014); --fg: light-dark(#000, #f5f5f5); --soft: light-dark(#737373, #a8a8a8); --a: light-dark(#4150f7, #85a1ff); width: 470px; font: 14px/18px var(--system); background: var(--card); padding: 0 1px 12px; }
 .instagram .top { padding: 12px 8px; gap: 10px; }
 #post.instagram .avatar, #post.instagram-story .avatar, #post.instagram-reel .avatar { width: 32px; height: 32px; font-size: 13px; }
 .instagram .who { flex: 1; gap: 4px; }
@@ -69,17 +65,20 @@
 .caption .user { position: absolute; font-weight: 600; }
 .caption .grow { text-indent: var(--user); }
 
-#post.instagram-story, #post.instagram-reel { --card: #262626; --fg: #fff; --soft: #ffffffb3; --a: #fff; width: 360px; aspect-ratio: 9 / 16; border-radius: 8px; font: 14px/18px var(--system); color-scheme: dark; }
+#post.instagram-story, #post.instagram-reel { --card: #262626; --fg: #fff; --soft: #ffffffb3; --a: #fff; width: 360px; border-radius: 8px; font: 14px/18px var(--system); color-scheme: dark; }
 #post.instagram-story .media, #post.instagram-reel .media { position: absolute; inset: 0; height: 100%; }
 #post.instagram-story .media.empty { background: linear-gradient(150deg, #5b51d8, #c13584 55%, #f56040); color: #ffffffb3; padding-top: 90%; }
 #post.instagram-story:not(:has(textarea:placeholder-shown)) .media.empty { color: transparent; }
+/* A long caption or story makes the preview taller, so all of it shows. */
+#post.instagram-story, #post.instagram-reel { display: flex; }
+#post.instagram-story::before, #post.instagram-reel::before { content: ""; padding-top: calc(1600% / 9); }
 #post.instagram-reel .media.empty { background: #262626; }
 #post.instagram-story .top, #post.instagram-story .actions, .instagram-story .progress { position: absolute; left: 12px; right: 12px; }
 .instagram-story .progress { top: 10px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #fff 30%, #ffffff59 30%); }
 .instagram-story .top { top: 22px; gap: 8px; }
 .instagram-story .who { flex: 1; gap: 6px; }
 .instagram-story .who input { font-weight: 600; }
-.instagram-story > .grow { position: absolute; inset: 72px 28px 80px; align-content: center; text-align: center; font-size: 24px; line-height: 30px; font-weight: 600; text-shadow: 0 1px 6px #0005; pointer-events: none; }
+.instagram-story > .grow { flex: 1; margin: 72px 28px 80px; align-content: center; text-align: center; font-size: 24px; line-height: 30px; font-weight: 600; text-shadow: 0 1px 6px #0005; pointer-events: none; }
 .instagram-story > .grow textarea { pointer-events: auto; }
 .instagram-story .actions { bottom: 14px; gap: 14px; }
 .instagram-story .pill { flex: 1; border: 1px solid #ffffffb3; border-radius: 22px; padding: 12px 16px; }
@@ -87,15 +86,13 @@
 .instagram-reel .actions { position: absolute; z-index: 1; right: 12px; bottom: 20px; flex-direction: column; gap: 20px; font-size: 12px; }
 .instagram-reel .actions span { flex-direction: column; gap: 4px; }
 #post.instagram-reel .actions svg { width: 24px; height: 24px; }
-.instagram-reel .foot { --lines: 2; position: absolute; inset: auto 0 0; max-height: 75%; overflow: auto; padding: 60px 60px 20px 16px; background: linear-gradient(transparent, #0009); pointer-events: none; }
+.instagram-reel .foot { position: relative; flex: 1; min-width: 0; align-self: end; padding: 60px 60px 20px 16px; background: linear-gradient(transparent, #0009); pointer-events: none; }
 .instagram-reel .foot :is(input, textarea, button) { pointer-events: auto; }
 .instagram-reel .top { gap: 10px; margin-bottom: 12px; }
 .instagram-reel .who input { font-weight: 600; }
 .instagram-reel .pill { border: 1px solid #fff9; border-radius: 8px; padding: 5px 10px; font-weight: 600; }
-.instagram-reel .more { background: none; }
-.instagram-reel .cut:not(:focus-within) .mirror { mask: linear-gradient(#000 0 0) top / 100% calc(100% - 1lh) no-repeat, linear-gradient(90deg, #000 calc(100% - 70px), transparent calc(100% - 45px)) bottom / 100% 1lh no-repeat; }
 
-#post.youtube { --card: light-dark(#fff, #0f0f0f); --fg: light-dark(#0f0f0f, #f1f1f1); --soft: light-dark(#606060, #aaa); --a: light-dark(#065fd4, #3ea6ff); --fill: light-dark(#0000000d, #ffffff1a); --lines: 3; width: 688px; padding: 16px; font: 14px/20px Roboto, Arial, sans-serif; }
+#post.youtube { --card: light-dark(#fff, #0f0f0f); --fg: light-dark(#0f0f0f, #f1f1f1); --soft: light-dark(#606060, #aaa); --a: light-dark(#065fd4, #3ea6ff); --fill: light-dark(#0000000d, #ffffff1a); width: 688px; padding: 16px; font: 14px/20px Roboto, Arial, sans-serif; }
 #post.youtube .media { aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; }
 .youtube .title { margin: 12px 0 8px; font-size: 20px; line-height: 28px; font-weight: 600; }
 .youtube .top { gap: 12px; flex-wrap: wrap; }
@@ -109,7 +106,6 @@
 .youtube .pill i { width: 1px; height: 24px; margin: 0 6px 0 10px; background: light-dark(#0003, #fff3); }
 .youtube .description { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--fill); }
 .youtube .description b { font-weight: 500; }
-.youtube .description .more { position: static; grid-area: 2 / 1; padding: 0; background: none; color: var(--fg); font-weight: 500; }
 
 #post.gmail { --card: light-dark(#fff, #1f1f1f); --fg: light-dark(#202124, #e3e3e3); --soft: light-dark(#5f6368, #9aa0a6); width: 560px; border-radius: 8px 8px 0 0; box-shadow: 0 8px 10px 1px #00000024, 0 3px 14px 2px #0000001f; font: 14px/20px "Google Sans", Roboto, Arial, sans-serif; }
 .gmail .bar-top { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: light-dark(#f2f6fc, #2a2b2e); color: light-dark(#041e49, #e3e3e3); font-weight: 500; }

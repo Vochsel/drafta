@@ -4,6 +4,8 @@ Draft posts for X, LinkedIn, Facebook, Instagram (post, story, reel) and YouTube
 
 It is a static site with no build step, no login and no server. Drafts are kept in your browser's localStorage, so clearing site data deletes them. That holds about 5 MB, so images are scaled down before saving. You can paste an image into a post or drop it on the page.
 
+Click the title above a draft to name it. The name is only for you and never goes into the post. Without one, the list shows the first line.
+
 ## Variations and versions
 
 Every draft has a main version. The other platforms show the same thing until you change something there, and Drafta then keeps only that change. Later edits to the main version still reach a variation:
@@ -16,7 +18,7 @@ Every draft has a main version. The other platforms show the same thing until yo
 
 ## Folders
 
-Folders are optional. Use the folder button under a draft to put it in one, or drag drafts between folders in the sidebar. A folder disappears when its last draft leaves, and removing a folder keeps its drafts.
+Folders are optional. Use the folder button beside a draft's name to put it in one, or drag drafts between folders in the sidebar. A folder disappears when its last draft leaves, and removing a folder keeps its drafts.
 
 ## Skills
 
@@ -48,4 +50,4 @@ Each browser keeps its own drafts, so ones you wrote in Chrome don't show up in 
 
 The site is hosted on Vercel at https://drafta.vochsel.com. Any static host works, but `llms.txt` and `SKILL.md` name that address, so change it there if the site moves.
 
-The YouTube and Gmail previews use [Roboto](roboto-LICENSE.txt), under the SIL Open Font License. The platform icons come from [Simple Icons](https://simpleicons.org) (CC0) and are trademarks of their owners.
+Drafta itself is set in [Nunito](nunito-LICENSE.txt), and the YouTube and Gmail previews use [Roboto](roboto-LICENSE.txt), both under the SIL Open Font License. The platform icons come from [Simple Icons](https://simpleicons.org) (CC0) and are trademarks of their owners.

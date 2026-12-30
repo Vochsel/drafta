@@ -15,6 +15,7 @@ Drafta keeps drafts in the user's own browser and shows each one as it will look
 - `text`: the post, caption, video description or email body, as plain text. Needed for a new draft.
 - `title`: the YouTube title or the email subject. Other platforms do not show it.
 - `to`: email recipients, for `gmail` and `outlook`.
+- `name`: optional short name for a new draft, to find it by. It is not part of the post.
 - `note`: optional feedback, or the reason for an edit, in a sentence or two.
 
 | platform | What it is | Text limit |

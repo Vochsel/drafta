@@ -12,6 +12,7 @@ Base URL: https://drafta.vochsel.com/
 - `text`: the post, caption, video description or email body, as plain text. Needed for a new draft.
 - `title`: the YouTube title or the email subject. Other platforms do not show it.
 - `to`: email recipients, for `gmail` and `outlook`.
+- `name`: optional short name for a new draft, to find it by. It is not part of the post.
 - `note`: optional feedback, or the reason for an edit, in a sentence or two.
 - `id`: only when editing. The user gives you a draft's id when they paste a draft from Drafta. The link then shows your version as a suggestion beside the original, and the user decides whether to use it. `platform` then says which platform the wording is for: another one than the draft's main platform makes a variation there and leaves the main version alone. With `id` you may send `note` alone, to give feedback without a rewrite.
 

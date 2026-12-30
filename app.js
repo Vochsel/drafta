@@ -43,6 +43,8 @@ function render() {
   $('#empty').hidden = !!draft
   if (!draft) return
   const shown = content(draft, view)
+  $('#draft-name').placeholder = firstLine(draft) || 'Name this draft'
+  if ($('#draft-name').value !== (draft.name ?? '')) $('#draft-name').value = draft.name ?? ''
   renderPlatforms(draft)
   renderPost(shown, getBlob(shown.image), profile)
 
@@ -60,11 +62,13 @@ function render() {
     return card
   }))
 
-  $('#versions').replaceChildren(...draft.versions.length ? [el('h2', {}, 'Versions')] : [],
-    ...draft.versions.toReversed().map(version => renderVersion(draft, version)))
+  $('#no-versions').hidden = draft.versions.length > 0
+  $('#versions').replaceChildren(...draft.versions.toReversed().map(version => renderVersion(draft, version)))
 }
 
-const heading = draft => (draft.title || draft.text).trim().split('\n')[0].slice(0, 100)
+// The first line stands in for a name until the user gives one.
+const firstLine = draft => (draft.title || draft.text).trim().split('\n')[0].slice(0, 100)
+const heading = draft => draft.name?.trim() || firstLine(draft)
 const usedPlatforms = draft => [draft.platform, ...variations(draft)]
 let drawnList
 
@@ -264,24 +268,14 @@ function renderPost(shown, image, profile) {
     if (!image) media.replaceChildren('Add image')
     else if (media.firstChild?.src !== image) media.replaceChildren(el('img', { src: image, alt: '' }))
   }
-  markCut()
 
   $('#image').hidden = !takesImage
-  $('#image').textContent = image ? 'Remove image' : 'Add image'
+  $('#image span').textContent = image ? 'Remove image' : 'Add image'
 
   const parts = [[count(shown.text), limit]]
   if (titleLimit) parts.unshift([shown.title.length, titleLimit])
   $('#count').textContent = parts.map(([n, max]) => max ? `${n} / ${max}` : `${n}`).join('  ·  ')
   $('#count').className = parts.some(([n, max]) => n > max) ? 'over' : ''
-}
-
-// Feeds cut long text short. The cut shows while you are not editing.
-function markCut() {
-  for (const grow of document.querySelectorAll('.grow.clamp')) {
-    const mirror = grow.querySelector('.mirror')
-    grow.classList.toggle('cut', mirror.scrollHeight > mirror.clientHeight + 2)
-    if (!grow.matches(':focus-within')) grow.querySelector('textarea').scrollTop = 0
-  }
 }
 
 const highlight = text => text.split(/(https?:\/\/\S+|(?<![\p{L}\p{N}_&/])[#@][\p{L}\p{N}_]+)/u)
@@ -355,7 +349,7 @@ function newDraft() {
   select(empty?.id ?? createDraft({ platform: view ?? undefined }).id)
   $('#post [data-field=text]').focus()
 }
-const isBlank = draft => !Object.keys(draft.variants).length && FIELDS.every(field => !draft[field])
+const isBlank = draft => !draft.name && !Object.keys(draft.variants).length && FIELDS.every(field => !draft[field])
 
 function show(platform) {
   view = platform
@@ -441,12 +435,11 @@ sidebar.ondrop = event => {
   move([id], event.target.closest('.folder')?.dataset.folder)
 }
 
+$('#draft-name').oninput = ({ target }) => edit(draft => { draft.name = target.value })
 $('#profile').onclick = () => openProfile(false)
 $('#remove-photo').onclick = () => update(data => { delete data.profile.avatar })
 // Closing it any way counts as an answer, so it only opens by itself once.
 $('#profile-dialog').onclose = () => update(data => { data.profile.welcomed = true })
-$('#post').addEventListener('focusin', markCut)
-$('#post').addEventListener('focusout', () => setTimeout(markCut))
 
 function pick(kind) {
   const file = $('#file')
