@@ -1,8 +1,8 @@
 # Drafta
 
-Draft X and LinkedIn posts in a card that looks like the real thing, and work on them with your own AI.
+Draft posts for X, LinkedIn, Facebook, Instagram (post, story, reel) and YouTube, and emails for Gmail and Outlook. You write inside a copy of the real thing, and work on drafts with your own AI.
 
-It is a static site with no build step, no login and no server. Drafts are kept in your browser's localStorage, so clearing site data deletes them.
+It is a static site with no build step, no login and no server. Drafts are kept in your browser's localStorage, so clearing site data deletes them. That holds about 5 MB, so images are scaled down before saving.
 
 ## Run it
 
@@ -25,3 +25,5 @@ Each browser keeps its own drafts, so ones you wrote in Chrome don't show up in 
 ## Hosting
 
 The site is hosted on Vercel at https://drafta.vochsel.com. Any static host works, but `llms.txt` and `SKILL.md` name that address, so change it there if the site moves.
+
+The YouTube and Gmail previews use [Roboto](roboto-LICENSE.txt), under the SIL Open Font License.

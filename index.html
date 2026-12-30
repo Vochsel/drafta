@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drafta</title>
-<meta name="description" content="Draft X and LinkedIn posts, and work on them with your own AI.">
+<meta name="description" content="Draft posts and emails as they will look on the platform, and work on them with your own AI.">
 <link rel="alternate" type="text/plain" href="llms.txt" title="Instructions for AI assistants">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23222'/><path d='M9 22l2-6 9-9 4 4-9 9z' fill='white'/></svg>">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="platforms.css">
 </head>
 <body>
 <aside>
@@ -20,49 +21,17 @@
 
 <main>
   <div id="editor" hidden>
-    <div class="bar">
-      <div id="platforms" role="group" aria-label="Platform">
-        <button data-platform="x">X</button>
-        <button data-platform="linkedin">LinkedIn</button>
-      </div>
-      <output id="count"></output>
-    </div>
-
-    <article id="post">
-      <div id="avatar" aria-hidden="true"></div>
-      <div class="who">
-        <input id="name" aria-label="Your name" placeholder="Your name" autocomplete="off">
-        <input id="handle" class="x-only" aria-label="Your X handle" placeholder="@handle" autocomplete="off">
-        <input id="headline" class="li-only" aria-label="Your LinkedIn headline" placeholder="Your headline" autocomplete="off">
-        <span class="li-only meta">Now · Public</span>
-      </div>
-      <div class="text">
-        <div id="mirror" aria-hidden="true"></div>
-        <textarea id="text" aria-label="Post text"></textarea>
-      </div>
-      <div class="actions x-only" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M12 4c5 0 9 3 9 7.500s-4 7.500-9 7.500l-4 2.500V18c-3-1-5-3.500-5-6.500C3 7 7 4 12 4z"/></svg>
-        <svg viewBox="0 0 24 24"><path d="M3 9l4-4 4 4M7 5v11a2 2 0 002 2h4M21 15l-4 4-4-4M17 19V8a2 2 0 00-2-2h-4"/></svg>
-        <svg viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.500A4.500 4.500 0 0112 7a4.500 4.500 0 018 2.500C20 15 12 20 12 20z"/></svg>
-        <svg viewBox="0 0 24 24"><path d="M5 20v-7M10 20V4M15 20v-10M20 20V8"/></svg>
-        <svg viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4.500L6 20z"/></svg>
-      </div>
-      <div class="actions li-only" aria-hidden="true">
-        <span><svg viewBox="0 0 24 24"><path d="M7 11l4-7c2 0 2.500 1.500 2 3l-.7 3H19a2 2 0 012 2.300l-1.200 6A2 2 0 0117.800 20H7zM7 11H3v9h4"/></svg>Like</span>
-        <span><svg viewBox="0 0 24 24"><path d="M4 5h16v11h-8l-4 4v-4H4z"/></svg>Comment</span>
-        <span><svg viewBox="0 0 24 24"><path d="M4 12V9a2 2 0 012-2h12l-3-3M20 12v3a2 2 0 01-2 2H6l3 3"/></svg>Repost</span>
-        <span><svg viewBox="0 0 24 24"><path d="M21 3L3 10l7 3 3 7z"/></svg>Send</span>
-      </div>
-    </article>
-
+    <div id="platforms" role="group" aria-label="Platform"></div>
+    <article id="post"></article>
     <div class="bar">
       <div>
-        <button id="copy">Copy post</button>
+        <button id="copy">Copy text</button>
         <button id="copy-ai" title="Copies the draft with instructions. Paste it into any AI and open the link it gives you.">Copy for AI</button>
+        <button id="image">Add image</button>
       </div>
+      <output id="count"></output>
       <button id="delete" class="quiet">Delete</button>
     </div>
-
     <section id="suggestions" aria-label="Suggestions"></section>
   </div>
 
@@ -70,6 +39,97 @@
 </main>
 
 <div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
+<input id="file" type="file" accept="image/*" hidden>
+
+<svg hidden>
+<symbol id="i-reply" viewBox="0 0 24 24"><path d="M12 3.500c5 0 8.700 3.300 8.700 7.800 0 4-3 7-7.200 7.500L9.500 21v-2.700c-3.700-.4-6.200-3.500-6.200-7 0-4.500 3.700-7.800 8.700-7.800z"/></symbol>
+<symbol id="i-repost" viewBox="0 0 24 24"><path d="M2.500 8.500L6 5l3.500 3.500M6 5.500V16a2.500 2.500 0 002.500 2.500H12M21.500 15.500L18 19l-3.500-3.500M18 18.500V8A2.500 2.500 0 0015.500 5.500H12"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.500C7 17 3 13.300 3 9a5 5 0 015-5.200c1.700 0 3.200.9 4 2.400.8-1.500 2.300-2.400 4-2.400A5 5 0 0121 9c0 4.300-4 8-9 11.500z"/></symbol>
+<symbol id="i-views" viewBox="0 0 24 24"><path d="M4.500 20.500v-8M9.500 20.500v-17M14.500 20.500v-10M19.500 20.500v-14"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M5.500 3.500h13v17L12 15.500l-6.500 5z"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.500V3.500M7 8l5-5 5 5M3.500 14.500v4a2 2 0 002 2h13a2 2 0 002-2v-4"/></symbol>
+<symbol id="i-dots" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.900"/><circle cx="12" cy="12" r="1.900"/><circle cx="19" cy="12" r="1.900"/></g></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+<symbol id="i-like" viewBox="0 0 24 24"><path d="M7.500 11l4-7.500c1.800 0 2.700 1.300 2.300 3L13 10h5.500a2 2 0 012 2.400l-1.300 6.200a2.400 2.400 0 01-2.400 1.900H7.500zM7.500 11h-4v9.500h4"/></symbol>
+<symbol id="i-dislike" viewBox="0 0 24 24"><path transform="rotate(180 12 12)" d="M7.500 11l4-7.500c1.800 0 2.700 1.300 2.300 3L13 10h5.500a2 2 0 012 2.400l-1.300 6.200a2.400 2.400 0 01-2.400 1.900H7.500zM7.500 11h-4v9.500h4"/></symbol>
+<symbol id="i-comment" viewBox="0 0 24 24"><path d="M4 4.500h16a1 1 0 011 1V16a1 1 0 01-1 1h-7l-4.500 4v-4H4a1 1 0 01-1-1V5.500a1 1 0 011-1zM7.500 9h9M7.500 12.500h6"/></symbol>
+<symbol id="i-bubble" viewBox="0 0 24 24"><path d="M20.700 17.500A9.500 9.500 0 1017.500 20.700L21.500 21.500z"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M21.500 2.500L10 14M21.500 2.500l-7 19-4.500-7.500L2.500 9.500z"/></symbol>
+<symbol id="i-forward" viewBox="0 0 24 24"><path d="M13 4.500l8 7.500-8 7.500v-4.500c-5 0-8 1-10 4 .3-6 3.500-9.500 10-10z"/></symbol>
+<symbol id="i-plane" viewBox="0 0 24 24"><path d="M3 4h18l-9 16.500-2.200-9.500zM21 4L9.800 11"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+<symbol id="i-min" viewBox="0 0 24 24"><path d="M5 19h14"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M13 4h7v7M11 20H4v-7M20 4l-7 7M4 20l7-7"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><path d="M17 7v9.500a5 5 0 01-10 0V6.500a3.500 3.500 0 017 0V16a2 2 0 01-4 0V7.500"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 7H7.500a5 5 0 000 10H10M14 7h2.500a5 5 0 010 10H14M8 12h8"/></symbol>
+<symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14.500c2 2.500 6 2.500 8 0M9 9.500v.5M15 9.500v.5"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3.500" y="4.500" width="17" height="15" rx="2"/><path d="M5 17l4.500-5 3 3 2.500-2.500 4 4.500"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 6.500h14M9.500 6V4h5v2M6.500 6.500l1 14h9l1-14M10 10.500v6M14 10.500v6"/></symbol>
+<symbol id="i-text" viewBox="0 0 24 24"><path d="M4 19L9 5l5 14M5.800 14.500h6.400M16 19h5"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol></svg>
+
+<template id="t-x">
+  <button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button>
+  <div class="body">
+    <div class="who"><input data-field="name" aria-label="Your name" placeholder="Your name" autocomplete="off" spellcheck="false"><span class="dim">@</span><input data-field="handle" aria-label="Your handle" placeholder="handle" autocomplete="off" spellcheck="false"><span class="dim">· now</span><svg><use href="#i-dots"/></svg></div>
+    <div class="grow "><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Post text" placeholder="What’s happening?"></textarea><span class="more" aria-hidden="true">…more</span></div>
+    <button class="media" data-pick="image" aria-label="Set the image"></button>
+    <div class="actions"><svg><use href="#i-reply"/></svg><svg><use href="#i-repost"/></svg><svg><use href="#i-heart"/></svg><svg><use href="#i-views"/></svg><span><svg><use href="#i-bookmark"/></svg><svg><use href="#i-upload"/></svg></span></div>
+  </div>
+</template>
+<template id="t-linkedin">
+  <div class="top"><button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button><div class="who"><input data-field="name" aria-label="Your name" placeholder="Your name" autocomplete="off" spellcheck="false"><input data-field="headline" aria-label="Your headline" placeholder="Your headline" autocomplete="off" spellcheck="false"><span class="dim">Now · <svg><use href="#i-globe"/></svg></span></div><svg><use href="#i-dots"/></svg></div>
+  <div class="grow clamp"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Post text" placeholder="What do you want to talk about?"></textarea><span class="more" aria-hidden="true">…more</span></div>
+  <button class="media" data-pick="image" aria-label="Set the image"></button>
+  <div class="actions"><span><svg><use href="#i-like"/></svg>Like</span><span><svg><use href="#i-comment"/></svg>Comment</span><span><svg><use href="#i-repost"/></svg>Repost</span><span><svg><use href="#i-send"/></svg>Send</span></div>
+</template>
+<template id="t-facebook">
+  <div class="top"><button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button><div class="who"><input data-field="name" aria-label="Your name" placeholder="Your name" autocomplete="off" spellcheck="false"><span class="dim">Just now · <svg><use href="#i-globe"/></svg></span></div><svg><use href="#i-dots"/></svg><svg><use href="#i-close"/></svg></div>
+  <div class="grow clamp"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Post text" placeholder="What’s on your mind?"></textarea><span class="more" aria-hidden="true">… See more</span></div>
+  <button class="media" data-pick="image" aria-label="Set the image"></button>
+  <div class="actions"><span><svg><use href="#i-like"/></svg>Like</span><span><svg><use href="#i-bubble"/></svg>Comment</span><span><svg><use href="#i-forward"/></svg>Share</span></div>
+</template>
+<template id="t-instagram">
+  <div class="top"><button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button><div class="who"><input data-field="handle" aria-label="Your handle" placeholder="handle" autocomplete="off" spellcheck="false"><span class="dim">• now</span></div><svg><use href="#i-dots"/></svg></div>
+  <button class="media" data-pick="image" aria-label="Set the image"></button>
+  <div class="actions"><svg><use href="#i-heart"/></svg><svg><use href="#i-bubble"/></svg><svg><use href="#i-plane"/></svg><svg><use href="#i-bookmark"/></svg></div>
+  <div class="caption"><b class="user"></b><div class="grow clamp"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Caption" placeholder="Write a caption…"></textarea><span class="more" aria-hidden="true">…more</span></div></div>
+</template>
+<template id="t-instagram-story">
+  <button class="media" data-pick="image" aria-label="Set the image"></button>
+  <div class="progress"></div>
+  <div class="top"><button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button><div class="who"><input data-field="handle" aria-label="Your handle" placeholder="handle" autocomplete="off" spellcheck="false"><span class="dim">now</span></div><svg><use href="#i-dots"/></svg><svg><use href="#i-close"/></svg></div>
+  <div class="grow "><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Story text" placeholder="Story text"></textarea><span class="more" aria-hidden="true">…more</span></div>
+  <div class="actions"><span class="pill">Send message</span><svg><use href="#i-heart"/></svg><svg><use href="#i-plane"/></svg></div>
+</template>
+<template id="t-instagram-reel">
+  <button class="media" data-pick="image" aria-label="Set the image"></button>
+  <div class="actions"><span><svg><use href="#i-heart"/></svg>0</span><span><svg><use href="#i-bubble"/></svg>0</span><svg><use href="#i-plane"/></svg><svg><use href="#i-bookmark"/></svg><svg><use href="#i-dots"/></svg></div>
+  <div class="foot"><div class="top"><button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button><div class="who"><input data-field="handle" aria-label="Your handle" placeholder="handle" autocomplete="off" spellcheck="false"></div><span class="pill">Follow</span></div>
+  <div class="grow clamp"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Reel caption" placeholder="Write a caption…"></textarea><span class="more" aria-hidden="true">…more</span></div></div>
+</template>
+<template id="t-youtube">
+  <button class="media" data-pick="image" aria-label="Set the image"></button>
+  <div class="grow title"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="title" aria-label="Video title" placeholder="Add a title"></textarea><span class="more" aria-hidden="true">…more</span></div>
+  <div class="top"><button class="avatar" data-pick="avatar" aria-label="Set your profile photo"></button><div class="who"><input data-field="name" aria-label="Your name" placeholder="Your name" autocomplete="off" spellcheck="false"><span class="dim">No subscribers</span></div><span class="pill dark">Subscribe</span>
+    <span class="end"><span class="pill"><svg><use href="#i-like"/></svg>0<i></i><svg><use href="#i-dislike"/></svg></span><span class="pill share"><svg><use href="#i-forward"/></svg>Share</span><span class="pill round"><svg><use href="#i-dots"/></svg></span></span></div>
+  <div class="description"><b>No views&nbsp; Just now</b><div class="grow clamp"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Description" placeholder="Tell viewers about your video"></textarea><span class="more" aria-hidden="true">…more</span></div></div>
+</template>
+<template id="t-gmail">
+  <div class="bar-top"><span>New Message</span><svg><use href="#i-min"/></svg><svg><use href="#i-expand"/></svg><svg><use href="#i-close"/></svg></div>
+  <label class="row"><span class="dim">To</span><input data-field="to" aria-label="To" placeholder="" autocomplete="off" spellcheck="false"><span class="dim">Cc Bcc</span></label>
+  <div class="row"><input data-field="title" aria-label="Subject" placeholder="Subject" autocomplete="off" spellcheck="false"></div>
+  <div class="grow message"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Message" placeholder=""></textarea><span class="more" aria-hidden="true">…more</span></div>
+  <div class="tools"><span class="send">Send<i></i><svg><use href="#i-down"/></svg></span><svg><use href="#i-text"/></svg><svg><use href="#i-clip"/></svg><svg><use href="#i-link"/></svg><svg><use href="#i-smile"/></svg><svg><use href="#i-image"/></svg><svg><use href="#i-dots"/></svg><svg><use href="#i-trash"/></svg></div>
+</template>
+<template id="t-outlook">
+  <div class="tools"><span class="send"><svg><use href="#i-send"/></svg>Send<i></i><svg><use href="#i-down"/></svg></span><svg><use href="#i-trash"/></svg><svg><use href="#i-clip"/></svg><svg><use href="#i-dots"/></svg></div>
+  <label class="row"><span class="box">To</span><input data-field="to" aria-label="To" placeholder="" autocomplete="off" spellcheck="false"><span class="dim">Bcc</span></label>
+  <div class="row"><span class="box">Cc</span></div>
+  <div class="row"><input data-field="title" aria-label="Subject" placeholder="Add a subject" autocomplete="off" spellcheck="false"></div>
+  <div class="grow message"><div class="mirror" aria-hidden="true"></div><textarea rows="1" data-field="text" aria-label="Message" placeholder=""></textarea><span class="more" aria-hidden="true">…more</span></div>
+</template>
+
 <script type="module" src="app.js"></script>
 </body>
 </html>

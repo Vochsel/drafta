@@ -1,19 +1,32 @@
 ---
 name: drafta
-description: Save social post drafts to Drafta, or suggest edits to them. Use when the user asks to draft, rewrite or review an X (Twitter) or LinkedIn post, or pastes a draft from Drafta.
+description: Save drafts of social posts, YouTube videos and emails to Drafta, or suggest edits to them. Use when the user asks to draft, rewrite or review a post for X (Twitter), LinkedIn, Facebook, Instagram or YouTube, or an email for Gmail or Outlook, or pastes a draft from Drafta.
 ---
 
 # Drafta
 
-Drafta keeps X and LinkedIn post drafts in the user's own browser. Write the post, then give the user a link that opens it in Drafta. Opening a link never publishes anything.
+Drafta keeps drafts in the user's own browser and shows each one as it will look on its platform. Write the draft, then give the user a link that opens it in Drafta. Opening a link never publishes or sends anything.
 
 ## New draft
 
     https://drafta.vochsel.com/#draft?platform=x&text=Hello%20world
 
-- `platform`: `x` (280 characters) or `linkedin` (3000 characters).
-- `text`: the full post, as plain text.
-- `note`: optional comment for the user.
+- `platform`: one of the values below. Defaults to `x`.
+- `text`: the post, caption, video description or email body, as plain text. Needed for a new draft.
+- `title`: the YouTube title or the email subject. Other platforms do not show it.
+- `to`: email recipients, for `gmail` and `outlook`.
+- `note`: optional feedback, or the reason for an edit, in a sentence or two.
+
+| platform | What it is | Text limit |
+|---|---|---|
+| `x` | X post | 280 |
+| `linkedin` | LinkedIn post | 3000 |
+| `facebook` | Facebook post | 63206 |
+| `instagram` | Instagram feed caption | 2200 |
+| `instagram-story` | Text on an Instagram story | keep it short |
+| `instagram-reel` | Instagram reel caption | 2200 |
+| `youtube` | YouTube title and description | 5000, title 100 |
+| `gmail`, `outlook` | Email | none |
 
 ## Edit to an existing draft
 
@@ -27,5 +40,6 @@ The user sees the changes beside the original and decides whether to use them. S
 
 - URL-encode every value: space `%20`, line break `%0A`, `&` `%26`, `#` `%23`, `+` `%2B`, `%` `%25`. If you can run code, use `encodeURIComponent`.
 - Give each link as a clickable Markdown link, one per draft or alternative.
+- Links cannot carry images. The user adds those in Drafta.
 - You cannot read drafts by fetching the site. Ask the user to press "Copy for AI" and paste the result.
 - If you are operating the user's browser and the page offers the WebMCP tools `list_drafts`, `create_draft` and `suggest_edit`, use those instead of links.

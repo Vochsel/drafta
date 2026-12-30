@@ -1,6 +1,6 @@
 # Drafta
 
-> A place to draft X and LinkedIn posts. Drafts are saved only in the user's own browser. You add a draft, or suggest an edit to one, by giving the user a link to click.
+> A place to draft social posts, videos and emails, shown as they will look on X, LinkedIn, Facebook, Instagram, YouTube, Gmail and Outlook. Drafts are saved only in the user's own browser. You add a draft, or suggest an edit to one, by giving the user a link to click.
 
 Base URL: https://drafta.vochsel.com/
 
@@ -8,14 +8,27 @@ Base URL: https://drafta.vochsel.com/
 
     https://drafta.vochsel.com/#draft?platform=x&text=Hello%20world
 
-- `platform`: `x` (280 characters) or `linkedin` (3000 characters). Defaults to `x`.
-- `text`: the full post, as plain text. Needed for a new draft.
+- `platform`: one of the values below. Defaults to `x`.
+- `text`: the post, caption, video description or email body, as plain text. Needed for a new draft.
+- `title`: the YouTube title or the email subject. Other platforms do not show it.
+- `to`: email recipients, for `gmail` and `outlook`.
 - `note`: optional feedback, or the reason for an edit, in a sentence or two.
-- `id`: only when editing. The user gives you a draft's id when they paste a draft from Drafta. The link then shows your text as a suggestion beside the original, and the user decides whether to use it. With `id` you may send `note` alone, to give feedback without a rewrite.
+- `id`: only when editing. The user gives you a draft's id when they paste a draft from Drafta. The link then shows your version as a suggestion beside the original, and the user decides whether to use it. With `id` you may send `note` alone, to give feedback without a rewrite.
+
+| platform | What it is | Text limit |
+|---|---|---|
+| `x` | X post | 280 |
+| `linkedin` | LinkedIn post | 3000 |
+| `facebook` | Facebook post | 63206 |
+| `instagram` | Instagram feed caption | 2200 |
+| `instagram-story` | Text on an Instagram story | keep it short |
+| `instagram-reel` | Instagram reel caption | 2200 |
+| `youtube` | YouTube title and description | 5000, title 100 |
+| `gmail`, `outlook` | Email | none |
 
 URL-encode every value: space is `%20`, a line break is `%0A`, `&` is `%26`, `#` is `%23`, `+` is `%2B`, `%` is `%25`. If the user pasted a draft from a different Drafta address, use that address.
 
-Give the user the finished link as a clickable Markdown link. For several drafts or alternatives, give one link each. Opening a link never publishes anything. You cannot read drafts by fetching the site: ask the user to press "Copy for AI" and paste the result.
+Give the user the finished link as a clickable Markdown link. For several drafts or alternatives, give one link each. Opening a link never publishes or sends anything. Links cannot carry images: the user adds those in Drafta. You cannot read drafts by fetching the site: ask the user to press "Copy for AI" and paste the result.
 
 ### In a browser
 

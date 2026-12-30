@@ -8,8 +8,10 @@ const el = (tag, props, ...children) => {
   return node
 }
 
+const FULL = 'Not saved: browser storage is full. Remove an image or an old draft.'
 let selected = null
 const current = data => data.drafts.find(d => d.id === selected)
+const PROFILE = ['name', 'handle', 'headline']
 const edit = change => update(data => {
   const draft = current(data)
   change(draft)
@@ -25,7 +27,7 @@ function render() {
   $('#list').replaceChildren(...drafts.map(d => {
     const waiting = d.suggestions.length
     const button = el('button', { onclick: () => select(d.id) },
-      el('strong', {}, d.text.trim().split('\n')[0] || 'Empty draft'),
+      el('strong', {}, (d.title || d.text).trim().split('\n')[0] || 'Empty draft'),
       el('small', {}, PLATFORMS[d.platform].label + (waiting ? ` · ${waiting} suggestion${waiting > 1 ? 's' : ''}` : '')))
     if (d.id === selected) button.setAttribute('aria-current', 'true')
     return el('li', {}, button)
@@ -34,32 +36,71 @@ function render() {
   $('#editor').hidden = !draft
   $('#empty').hidden = !!draft
   if (!draft) return
-
-  const { limit, count } = PLATFORMS[draft.platform]
-  $('#post').className = draft.platform
-  for (const b of document.querySelectorAll('#platforms button')) b.setAttribute('aria-pressed', b.dataset.platform === draft.platform)
-  for (const field of ['name', 'handle', 'headline']) setValue($('#' + field), profile[field] ?? '')
-  $('#avatar').textContent = (profile.name ?? '').trim().slice(0, 1).toUpperCase()
-
-  setValue($('#text'), draft.text)
-  $('#text').placeholder = draft.platform === 'x' ? 'What’s happening?' : 'What do you want to talk about?'
-  $('#mirror').replaceChildren(...highlight(draft.text), '\n')
-
-  const length = count(draft.text)
-  $('#count').textContent = `${length} / ${limit}`
-  $('#count').className = length > limit ? 'over' : ''
+  renderPost(draft, profile)
 
   $('#suggestions').replaceChildren(...draft.suggestions.map(s => {
     const card = el('div', { className: 'suggestion' })
     if (s.note) card.append(el('p', { className: 'note' }, s.note))
-    if (s.text) card.append(el('p', {}, ...diff(draft.text, s.text)), el('button', { onclick: () => accept(s) }, 'Use this'))
-    card.append(el('button', { className: 'quiet', onclick: () => dismiss(s) }, s.text ? 'Dismiss' : 'Done'))
+    if (s.title) card.append(el('p', { className: 'title' }, ...diff(draft.title ?? '', s.title)))
+    if (s.text) card.append(el('p', {}, ...diff(draft.text, s.text)))
+    const rewrite = s.title || s.text
+    if (rewrite) card.append(el('button', { onclick: () => accept(s) }, 'Use this'))
+    card.append(el('button', { className: 'quiet', onclick: () => dismiss(s) }, rewrite ? 'Dismiss' : 'Done'))
     return card
   }))
 }
 
-// Setting value moves the cursor, so leave it alone when nothing changed.
-const setValue = (input, value) => { if (input.value !== value) input.value = value }
+function renderPost(draft, profile) {
+  const { limit, count, image, title, titleLimit } = PLATFORMS[draft.platform]
+  const post = $('#post')
+  if (post.className !== draft.platform) {
+    post.className = draft.platform
+    post.replaceChildren($('#t-' + draft.platform).content.cloneNode(true))
+  }
+  for (const b of $('#platforms').children) b.setAttribute('aria-pressed', b.dataset.platform === draft.platform)
+
+  for (const input of post.querySelectorAll('[data-field]')) {
+    const field = input.dataset.field
+    const value = (PROFILE.includes(field) ? profile : draft)[field] ?? ''
+    // Setting value moves the cursor, so leave it alone when nothing changed.
+    if (input.value !== value) input.value = value
+  }
+  for (const grow of post.querySelectorAll('.grow')) {
+    const { value, dataset } = grow.querySelector('textarea')
+    grow.querySelector('.mirror').replaceChildren(...(dataset.field === 'text' && !title ? highlight(value) : [value]), '\u200b')
+  }
+  for (const user of post.querySelectorAll('.user')) {
+    user.textContent = profile.handle || 'handle'
+    post.style.setProperty('--user', user.offsetWidth + 5 + 'px')
+  }
+  for (const avatar of post.querySelectorAll('.avatar')) {
+    avatar.style.backgroundImage = profile.avatar ? `url(${profile.avatar})` : ''
+    avatar.textContent = profile.avatar ? '' : (profile.name || profile.handle || '').trim().slice(0, 1).toUpperCase()
+  }
+  for (const media of post.querySelectorAll('.media')) {
+    media.classList.toggle('empty', !draft.image)
+    if (!draft.image) media.replaceChildren('Add image')
+    else if (media.firstChild?.src !== draft.image) media.replaceChildren(el('img', { src: draft.image, alt: '' }))
+  }
+  markCut()
+
+  $('#image').hidden = !image
+  $('#image').textContent = draft.image ? 'Remove image' : 'Add image'
+
+  const parts = [[count(draft.text), limit]]
+  if (titleLimit) parts.unshift([(draft.title ?? '').length, titleLimit])
+  $('#count').textContent = parts.map(([n, max]) => max ? `${n} / ${max}` : `${n}`).join('  ·  ')
+  $('#count').className = parts.some(([n, max]) => n > max) ? 'over' : ''
+}
+
+// Feeds cut long text short. The cut shows while you are not editing.
+function markCut() {
+  for (const grow of document.querySelectorAll('.grow.clamp')) {
+    const mirror = grow.querySelector('.mirror')
+    grow.classList.toggle('cut', mirror.scrollHeight > mirror.clientHeight + 2)
+    if (!grow.matches(':focus-within')) grow.querySelector('textarea').scrollTop = 0
+  }
+}
 
 const highlight = text => text.split(/(https?:\/\/\S+|(?<![\p{L}\p{N}_&/])[#@][\p{L}\p{N}_]+)/u)
   .map((part, i) => i % 2 ? el('b', {}, part) : part)
@@ -106,7 +147,8 @@ const restore = draft => () => {
 function accept(suggestion) {
   const before = current(load())
   edit(draft => {
-    draft.text = suggestion.text
+    if (suggestion.title) draft.title = suggestion.title
+    if (suggestion.text) draft.text = suggestion.text
     draft.suggestions = draft.suggestions.filter(s => s.id !== suggestion.id)
   })
   toast('Draft updated', restore(before))
@@ -127,15 +169,64 @@ const copy = async (text, message) => {
 $('#new').onclick = () => {
   selected = createDraft({ platform: current(load())?.platform }).id
   render()
-  $('#text').focus()
+  $('#post [data-field=text]').focus()
 }
 $('#platforms').onclick = ({ target }) => {
   if (target.dataset.platform) edit(draft => { draft.platform = target.dataset.platform })
 }
-$('#text').oninput = ({ target }) => edit(draft => { draft.text = target.value })
-for (const field of ['name', 'handle', 'headline'])
-  $('#' + field).oninput = ({ target }) => update(data => { data.profile[field] = target.value })
-$('#copy').onclick = () => copy(current(load()).text, 'Post copied')
+$('#platforms').append(...Object.entries(PLATFORMS).map(([id, { label }]) => {
+  const button = el('button', {}, label)
+  button.dataset.platform = id
+  return button
+}))
+
+$('#post').oninput = ({ target }) => {
+  const field = target.dataset.field
+  if (field === 'handle') target.value = target.value.replace(/^@/, '')
+  if (PROFILE.includes(field)) update(data => { data.profile[field] = target.value })
+  else edit(draft => { draft[field] = target.value })
+}
+$('#post').onclick = ({ target }) => {
+  const button = target.closest('[data-pick]')
+  if (button) pick(button.dataset.pick)
+}
+$('#post').addEventListener('focusin', markCut)
+$('#post').addEventListener('focusout', () => setTimeout(markCut))
+
+function pick(kind) {
+  const file = $('#file')
+  file.value = ''
+  file.onchange = async () => {
+    try {
+      const image = await shrink(file.files[0], kind === 'avatar' ? 128 : 1080)
+      if (kind === 'avatar') update(data => { data.profile.avatar = image })
+      else edit(draft => { draft.image = image })
+    } catch (error) {
+      toast(error.name === 'QuotaExceededError' ? FULL : 'That file could not be read as an image')
+    }
+  }
+  file.click()
+}
+
+// localStorage holds about 5 MB, so images are scaled down before saving.
+async function shrink(file, size) {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, size / Math.min(bitmap.width, bitmap.height))
+  const canvas = el('canvas', { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) })
+  const context = canvas.getContext('2d')
+  context.fillStyle = '#fff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  return canvas.toDataURL('image/jpeg', 0.8)
+}
+
+$('#image').onclick = () => {
+  const before = current(load())
+  if (!before.image) return pick('image')
+  edit(draft => { delete draft.image })
+  toast('Image removed', restore(before))
+}
+$('#copy').onclick = () => copy(current(load()).text, 'Text copied')
 $('#copy-ai').onclick = () => copy(promptFor(current(load())), 'Copied. Paste it into your AI, then open the link it gives you.')
 $('#delete').onclick = () => {
   const draft = current(load())
@@ -153,7 +244,10 @@ function followLink() {
 addEventListener('drafta-change', render)
 addEventListener('storage', render)
 addEventListener('hashchange', followLink)
-addEventListener('error', ({ error }) => { if (error?.name === 'QuotaExceededError') toast('Not saved: browser storage is full') })
+addEventListener('error', ({ error }) => { if (error?.name === 'QuotaExceededError') toast(FULL) })
+
+// Handles were once saved with their @.
+if (load().profile.handle?.startsWith('@')) update(data => { data.profile.handle = data.profile.handle.slice(1) })
 
 render()
 followLink()
