@@ -15,8 +15,7 @@
 :root, [data-palette] {
   --bg: light-dark(#f5f5fd, #171526);
   --panel: light-dark(#fff, #211e35);
-  --desk: light-dark(#e8e9fa, #1c192e);
-  --dots: light-dark(#c9cbee, #38334f);
+  --swatch: light-dark(#e8e9fa, #1c192e);
   --ink: light-dark(#262238, #f2f0fb);
   --dim: light-dark(#67637d, #a8a4c0);
   --line: light-dark(#e1e0f0, #38334f);
@@ -34,8 +33,7 @@
 [data-palette]:not([data-palette=butter]) {
   --bg: light-dark(oklch(.975 calc(.012 * var(--c)) var(--h)), oklch(.2 calc(.025 * var(--c)) var(--h)));
   --panel: light-dark(#fff, oklch(.245 calc(.03 * var(--c)) var(--h)));
-  --desk: light-dark(oklch(.94 calc(.028 * var(--c)) var(--h)), oklch(.225 calc(.03 * var(--c)) var(--h)));
-  --dots: light-dark(oklch(.85 calc(.045 * var(--c)) var(--h)), oklch(.34 calc(.035 * var(--c)) var(--h)));
+  --swatch: light-dark(oklch(.94 calc(.028 * var(--c)) var(--h)), oklch(.225 calc(.03 * var(--c)) var(--h)));
   --ink: light-dark(oklch(.27 calc(.03 * var(--c)) var(--h)), oklch(.96 calc(.01 * var(--c)) var(--h)));
   --dim: light-dark(oklch(.5 calc(.035 * var(--c)) var(--h)), oklch(.74 calc(.03 * var(--c)) var(--h)));
   --line: light-dark(oklch(.91 calc(.02 * var(--c)) var(--h)), oklch(.34 calc(.035 * var(--c)) var(--h)));
@@ -102,7 +100,7 @@ h1 .mascot { width: 32px; height: 32px; }
 .palettes label:hover { background: var(--bg); }
 #look label:has(:checked) { background: var(--tint); }
 #look label:has(:focus-visible) { outline: 2px solid var(--link); }
-.swatch { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: linear-gradient(135deg, var(--brand) 50%, var(--desk) 50%); }
+.swatch { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: linear-gradient(135deg, var(--brand) 50%, var(--swatch) 50%); }
 #look .modes { margin-top: 18px; }
 .modes label { float: left; padding: 6px 13px; border-radius: 10px; color: var(--dim); }
 #look .modes label:has(:checked) { color: var(--ink); }
@@ -133,9 +131,8 @@ main { padding: 28px 28px 80px; min-width: 0; }
 #draft-name { flex: 1; min-width: 0; padding: 4px 6px; margin-left: -6px; border: 0; border-radius: 8px; background: none; font-size: 24px; font-weight: 900; letter-spacing: -.01em; text-overflow: ellipsis; }
 #draft-name:hover { background: var(--panel); }
 #draft-name::placeholder { color: var(--ink); opacity: .55; }
-#desk { min-height: min(640px, 100vh - 230px); padding: 18px 20px 24px; border-radius: 24px; background: var(--desk) radial-gradient(var(--dots) 1.200px, transparent 1.500px) 0 0 / 20px 20px; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 16px; }
-#work .bar { justify-content: center; flex-wrap: wrap; }
+#work .bar { margin-top: 20px; justify-content: center; flex-wrap: wrap; }
 .bar div { display: flex; flex-wrap: wrap; gap: 10px; }
 button:has(> .line) { display: inline-flex; align-items: center; gap: 7px; }
 .line { width: 18px; height: 18px; }
@@ -171,12 +168,13 @@ button:has(> .line) { display: inline-flex; align-items: center; gap: 7px; }
 #platforms button:hover { background: var(--bg); }
 #platforms button[aria-pressed=true] { background: var(--tint); }
 #types, #sides { display: flex; width: fit-content; margin: 0 auto 14px; padding: 4px; border-radius: 14px; background: var(--panel); }
+#types { border: 1px solid var(--line); }
 #types button, #sides button { padding: 4px 16px; border: 0; border-radius: 10px; background: none; font-size: 14px; font-weight: 700; color: var(--dim); }
 #types button[aria-pressed=true], #sides button[aria-pressed=true] { background: var(--tint); color: var(--ink); }
 .own::after { content: ''; display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--link); vertical-align: 2px; }
 #types .own::after { margin-left: 6px; }
 
-#variation { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 4px -4px; padding: 2px 0; background: var(--desk); font-size: 14px; color: var(--dim); }
+#variation { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0 8px -6px; font-size: 14px; color: var(--dim); }
 #variation button { padding: 0; font-weight: 700; border: 0; border-radius: 3px; background: none; color: var(--link); }
 #variation button:hover { text-decoration: underline; }
 #count { margin-left: auto; font-variant-numeric: tabular-nums; }
@@ -251,8 +249,6 @@ del { background: var(--del); }
   #platforms .own::after { position: absolute; top: 4px; right: 4px; }
 }
 @media (max-width: 720px) {
-  #desk { min-height: 0; }
-  #desk { margin-inline: -4px; padding: 14px 12px 16px; border-radius: 20px; }
   #draft-name { font-size: 20px; }
   .rows li > div { flex-wrap: wrap; }
   .rows li > div input { flex: 1; min-width: 0; }
