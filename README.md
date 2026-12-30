@@ -30,6 +30,22 @@ The Draft tab holds the main version of a draft. Every platform shows the same t
 
 Folders are optional. Use the folder button beside a draft's name to put it in one, or drag drafts between folders in the sidebar. A folder disappears when its last draft leaves, and removing a folder keeps its drafts.
 
+Right-click a draft or folder in the sidebar to rename, duplicate, move or delete it.
+
+## Board
+
+The Board tab is a moodboard without edges. Click a draft in the list, or drag it over, and it becomes a card that looks like its platform. Cards follow their draft.
+
+- Draw with the pen or highlighter, and add notes, stickers and pictures. You can also paste or drop a picture.
+- Drawings and stickers on a card stick to it and move along.
+- Double-click a card to open its draft. Its toolbar changes which platform it is shown as.
+- Scroll or drag to move around. Pinch, or scroll with Ctrl/Cmd, to zoom. The percentage shows everything again.
+- Keys: V move, P pen, H highlighter, E eraser, N note, S stickers, Delete, and arrows to nudge.
+
+## Undo
+
+Ctrl/Cmd+Z undoes anything you did to drafts, skills and the board, in order, and takes you to where it happened. Shift+Ctrl/Cmd+Z does it again. The history lasts until you close or reload the page.
+
 ## Skills
 
 A skill is something you want your AI to know every time, such as your tone of voice. You fill in a name, when to use it and the instructions, and can add links and files. Drafta turns that into a folder in the [Agent Skills](https://agentskills.io/specification) format.

@@ -55,7 +55,7 @@ export function play(name) {
 // A button that has no sound of its own gets a soft tap.
 addEventListener('click', () => { played = false }, true)
 addEventListener('click', ({ target }) => {
-  if (!played && target.closest?.('button, summary') && !target.closest('#post, #copy, #copy-ai')) play('tap')
+  if (!played && target.closest?.('button, summary') && !target.closest('#post, #copy, #copy-ai, #menu, #board-undo, #board-redo')) play('tap')
 })
 
 const move = (node, frames, options) => still.matches ? null : node?.animate(frames, options)

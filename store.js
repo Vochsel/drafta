@@ -13,6 +13,7 @@
 // Its mainFirst is set once suggestions work that way. Before, they named the platform the main version was for.
 
 import { merge, isRewrite } from './text.js'
+import { record } from './history.js'
 
 const KEY = 'drafta'
 const length = text => text.length
@@ -55,6 +56,7 @@ export function load() {
   const stored = localStorage.getItem(KEY)
   if (cached && stored === saved) return cached
   const data = JSON.parse(stored) ?? { profile: {}, drafts: [] }
+  pieces = null
   data.folded ??= []
   data.skills ??= []
   for (const draft of data.drafts) {
@@ -71,22 +73,50 @@ export function load() {
 }
 
 // Always starts from what is stored, because another tab may have changed it.
-export function update(change) {
+// Changes to drafts and skills can be undone, unless quiet. Those with the same key soon after each other count as one.
+export function update(change, { key, quiet } = {}) {
   const data = load()
+  const before = quiet ? null : pieces ?? cut(data)
   cached = null // Stays so if anything below fails.
   const result = change(data)
   data.folded = data.folded.filter(name => folders(data).includes(name))
   save(data)
   cached = data
   dropUnusedBlobs(data)
+  if (before) remember(before, pieces, key)
   dispatchEvent(new Event('drafta-change'))
   return result
 }
 
+// Every draft and skill as text, by id. Comparing those tells what a change did.
+const LISTS = ['drafts', 'skills']
+const cut = data => Object.fromEntries(LISTS.map(list => [list, new Map(data[list].map(item => [item.id, JSON.stringify(item)]))]))
+let pieces = null // Belongs to the stored text.
+
 function save(data) {
-  const text = JSON.stringify(data)
+  const { drafts, skills, ...rest } = data
+  const now = cut(data)
+  const text = JSON.stringify(rest).slice(0, -1) + LISTS.map(list => `,"${list}":[${[...now[list].values()].join()}]`).join('') + '}'
   localStorage.setItem(KEY, text)
   saved = text
+  pieces = now
+}
+
+function remember(before, after, key) {
+  const changed = LISTS.flatMap(list => [...new Set([...before[list].keys(), ...after[list].keys()])]
+    .filter(id => before[list].get(id) !== after[list].get(id))
+    .map(id => ({ list, id, was: before[list].get(id), is: after[list].get(id) })))
+  if (!changed.length) return
+  const put = side => () => update(data => {
+    for (const { list, id, [side]: text } of changed) {
+      data[list] = data[list].filter(item => item.id !== id)
+      if (!text) continue
+      const item = JSON.parse(text)
+      data[list].push(item)
+      blobsIn(item).forEach(bringBack)
+    }
+  }, { quiet: true })
+  record({ undo: put('was'), redo: put('is'), key: key && `${changed.map(c => c.id)} ${key}` })
 }
 
 // Each image or other file has its own storage key, as a data URL, so that typing does not rewrite them all.
@@ -94,6 +124,12 @@ function save(data) {
 const BLOB = 'drafta-image-'
 export const getBlob = id => id ? localStorage.getItem(BLOB + id) : null
 const blobIds = () => Object.keys(localStorage).filter(key => key.startsWith(BLOB)).map(key => key.slice(BLOB.length))
+
+// Files that are no longer used, in case that is undone.
+const dropped = new Map()
+export function bringBack(id) {
+  if (dropped.has(id) && !getBlob(id)) localStorage.setItem(BLOB + id, dropped.get(id))
+}
 
 export function addBlob(url) {
   const id = blobIds().find(known => getBlob(known) === url) ?? newId()
@@ -108,17 +144,12 @@ const blobsIn = item => (item.files
 
 function dropUnusedBlobs(data) {
   const used = new Set([...data.drafts, ...data.skills].flatMap(blobsIn))
-  for (const id of blobIds()) if (!used.has(id)) localStorage.removeItem(BLOB + id)
-}
-
-// A copy of a draft or skill that can be put back later, even once its images are gone.
-export function backup(item, list = 'drafts') {
-  const copy = structuredClone(item)
-  const images = blobsIn(copy).map(id => [id, getBlob(id)])
-  return () => update(data => {
-    for (const [id, url] of images) if (url) localStorage.setItem(BLOB + id, url)
-    data[list] = [...data[list].filter(d => d.id !== copy.id), structuredClone(copy)]
-  })
+  // The board keeps its pictures here too, see board.js.
+  const board = localStorage.getItem('drafta-board') ?? ''
+  for (const id of blobIds()) if (!used.has(id) && !board.includes(`"${id}"`)) {
+    dropped.set(id, getBlob(id))
+    localStorage.removeItem(BLOB + id)
+  }
 }
 
 // Images were once saved among the drafts. Those are removed first, as there may be no room for both.

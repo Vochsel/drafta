@@ -1,30 +1,30 @@
 import {
-  load, update, createDraft, content, setField, addBlob, getBlob, backup, folders, variations, differences, standsAlone, makeMain,
+  load, update, createDraft, content, setField, addBlob, getBlob, folders, variations, differences, standsAlone, makeMain, newId,
   saveVersion, restoreVersion, sameAs, about, MAIN, PLATFORMS, GROUPS, FIELDS, groupOf,
 } from './store.js'
 import { openLink, promptFor, registerTools } from './ai.js'
 import { diff } from './text.js'
-import { $, el, icon, fill, toast, copy } from './dom.js'
+import { undo, redo, undoNext, setPlace } from './history.js'
+import { openMenu, menuPlace } from './menu.js'
+import { $, el, icon, fill, toast, copy, shrink, FULL } from './dom.js'
+import { drawPost, drawMedia, renderAvatars, PROFILE } from './preview.js'
 import { renderWrite, onWrite, focusWrite, htmlOf } from './write.js'
 import { play, enter, pop, shake, hop, glide, confetti, tick, reveal, soundOn, setSound } from './juice.js'
-import { renderSkills, newSkill } from './skills-ui.js'
+import { renderSkills, newSkill, selectedSkill, pickSkill } from './skills-ui.js'
+import { renderBoard, placeDraft, placed, onOpen, DRAGGED } from './board.js'
 
-const DRAGGED = 'application/x-drafta'
-const NEW = '/new'
-const FULL = 'Not saved: browser storage is full. Remove an image or an old draft.'
-let side = 'drafts' // Or skills.
+let side = 'drafts' // Or board, or skills.
 let selected = null
 let view = null // The platform being shown, or MAIN.
 let leading = false // Whether a platform is being typed in while the main version was empty, so that it fills that.
 const openVersions = new Set()
 const label = platform => about(platform).label
 const current = data => data.drafts.find(d => d.id === selected)
-const PROFILE = ['name', 'handle', 'headline']
-const edit = change => update(data => {
+const edit = (change, options) => update(data => {
   const draft = current(data)
   change(draft)
   draft.updated = Date.now()
-})
+}, options)
 
 function render() {
   const data = load()
@@ -33,7 +33,7 @@ function render() {
   for (const button of $('#sides').children) button.setAttribute('aria-pressed', button.dataset.side === side)
   glide($('#sides'))
   $('#new').textContent = side === 'skills' ? 'New skill' : 'New draft'
-  for (const node of document.querySelectorAll('.drafts, .skills')) node.hidden = !node.classList.contains(side)
+  for (const node of document.querySelectorAll('.drafts, .board, .skills')) node.hidden = !node.classList.contains(side)
   if (side === 'skills') return renderSkills()
 
   const drafts = data.drafts.toSorted((a, b) => b.updated - a.updated)
@@ -42,6 +42,7 @@ function render() {
   view ??= draft && isEmpty(draft) ? variations(draft)[0] ?? MAIN : MAIN
 
   renderList(data, drafts)
+  if (side === 'board') return renderBoard()
 
   $('#editor').hidden = !draft
   $('#empty').hidden = !!draft
@@ -58,8 +59,10 @@ function render() {
     title.hidden = !shown.title && document.activeElement !== title
     fill($('#write'), shown)
     renderWrite(draft)
-  } else renderPost(shown, profile)
-  renderMedia($(isMain ? '#write' : '#post'), shown)
+  } else drawPost($('#post'), shown, profile)
+  drawMedia($(isMain ? '#write' : '#post'), shown.image, 'Add image')
+  $('#image').hidden = !about(view).image
+  $('#image span').textContent = getBlob(shown.image) ? 'Remove image' : 'Add image'
   renderCount(shown)
   const place = `${selected} ${view}`
   if (place !== shownPlace) {
@@ -99,11 +102,13 @@ const usedPlatforms = draft => [...new Set([draft.platform, ...variations(draft)
 let drawnList, listed, shownPlace, wasOver = false
 
 function renderList(data, drafts) {
+  // Beside the board, the list is for putting drafts on it.
+  const onBoard = side === 'board' && placed()
   const item = draft => {
     const waiting = draft.suggestions.length
     const name = heading(draft) || 'Empty draft'
     const [main = el('span', {}, icon('i-doc')), ...others] = platformIcons(draft)
-    const button = el('button', { onclick: () => select(draft.id), draggable: true, title: name },
+    const button = el('button', { onclick: () => onBoard ? placeDraft(draft.id) : select(draft.id), draggable: true, title: name },
       main, el('strong', {}, name), el('small', {}, ...others))
     if (waiting) {
       const text = `${waiting} suggestion${waiting > 1 ? 's' : ''}`
@@ -112,12 +117,16 @@ function renderList(data, drafts) {
       badge.setAttribute('aria-label', text)
       button.append(badge)
     }
+    if (onBoard && onBoard.has(draft.id)) {
+      const there = el('span', { className: 'there', title: 'On the board' }, icon('i-check'))
+      button.append(there)
+    }
     button.dataset.key = draft.id
     button.ondragstart = ({ dataTransfer }) => {
       dataTransfer.setData(DRAGGED, draft.id)
       dataTransfer.effectAllowed = 'move'
     }
-    if (draft.id === selected) button.setAttribute('aria-current', 'true')
+    if (draft.id === selected && !onBoard) button.setAttribute('aria-current', 'true')
     return el('li', {}, button)
   }
   const folder = name => {
@@ -131,18 +140,14 @@ function renderList(data, drafts) {
     change.setAttribute('aria-label', `Rename or remove ${name}`)
     const node = el('li', { className: 'folder' }, el('div', {}, toggle, change))
     // A closed folder still shows that the open draft is in it.
-    node.classList.toggle('has-current', closed && inside.some(d => d.id === selected))
+    node.classList.toggle('has-current', closed && !onBoard && inside.some(d => d.id === selected))
     node.dataset.folder = name
     if (!closed) node.append(el('ul', {}, ...inside.map(item)))
     return node
   }
 
-  const now = drafts.find(d => d.id === selected)?.folder ?? ''
-  const option = (text, value) => el('option', { value, textContent: text, selected: value === now })
-  $('#folder').replaceChildren(option('No folder', ''), ...folders(data).map(name => option(name, name)), el('hr'), option('New folder…', NEW))
-
   // Rebuilt only when something in it changed, which typing mostly does not.
-  const drawn = JSON.stringify([selected, data.folded, drafts.map(d => [d.id, d.folder, heading(d), usedPlatforms(d), d.suggestions.length])])
+  const drawn = JSON.stringify([selected, onBoard && [...onBoard], data.folded, drafts.map(d => [d.id, d.folder, heading(d), usedPlatforms(d), d.suggestions.length])])
   if (drawn === drawnList) return
   drawnList = drawn
   const focused = $('#list').contains(document.activeElement) && document.activeElement.dataset.key
@@ -161,34 +166,41 @@ const fold = (name, closed) => update(data => {
 
 // Changes which folder some drafts are in, without counting as an edit of them.
 function move(ids, name) {
-  const before = new Map(load().drafts.map(d => [d.id, d.folder]))
-  const put = folderOf => update(data => {
-    for (const draft of data.drafts) if (ids.includes(draft.id)) draft.folder = folderOf(draft) || undefined
+  const back = undoNext()
+  update(data => {
+    for (const draft of data.drafts) if (ids.includes(draft.id)) draft.folder = name || undefined
   })
-  put(() => name)
-  return () => put(draft => before.get(draft.id))
+  return back
 }
 
-// Names a new folder for the selected draft, or changes the one given.
-function openFolder(name) {
+const folderChoices = draft => [
+  ...['', ...folders(load())].map(name => ({ label: name || 'No folder', checked: name === (draft.folder ?? ''), run: () => { move([draft.id], name); play('drop') } })),
+  null, { label: 'New folder…', checked: false, run: () => openFolder(null, draft.id) },
+]
+
+// Names a new folder for a draft, or changes the one given.
+function openFolder(name, id) {
   $('#folder-title').textContent = name ? 'Folder' : 'New folder'
   $('#folder-save').textContent = name ? 'Rename' : 'Create'
   $('#folder-remove').hidden = !name
   const input = $('#folder-name'), dialog = $('#folder-dialog')
   input.value = name ?? ''
-  const inside = () => name ? load().drafts.filter(d => d.folder === name).map(d => d.id) : [selected]
+  const inside = () => name ? load().drafts.filter(d => d.folder === name).map(d => d.id) : [id]
   dialog.returnValue = ''
   dialog.onclose = () => {
     if (dialog.returnValue === 'save' && input.value.trim()) {
       const closed = load().folded.includes(name)
       move(inside(), input.value.trim())
       if (closed) fold(input.value.trim(), true)
-    } else if (dialog.returnValue === 'remove') toast('Folder removed. Its drafts are still here.', move(inside(), ''))
+    } else if (dialog.returnValue === 'remove') removeFolder(name)
     else render()
   }
   dialog.showModal()
   input.select()
 }
+
+const removeFolder = name =>
+  toast('Folder removed. Its drafts are still here.', move(load().drafts.filter(d => d.folder === name).map(d => d.id), ''))
 
 // One icon for each platform the draft is adapted for, the one it was started for first.
 function platformIcons(draft) {
@@ -259,15 +271,6 @@ function renderVersion(draft, version) {
   return card
 }
 
-const pickProfile = profile => Object.fromEntries(PROFILE.map(field => [field, profile[field]]))
-
-function renderAvatars(parent, profile) {
-  for (const avatar of parent.querySelectorAll('.avatar')) {
-    avatar.style.backgroundImage = profile.avatar ? `url(${profile.avatar})` : ''
-    avatar.textContent = profile.avatar ? '' : (profile.name || profile.handle || '').trim().slice(0, 1).toUpperCase()
-  }
-}
-
 function renderProfile(profile) {
   renderAvatars($('#profile'), profile)
   renderAvatars($('#profile-dialog'), profile)
@@ -281,38 +284,6 @@ function openProfile(first) {
   $('#profile-title').textContent = first ? 'Welcome to Drafta' : 'Your profile'
   $('#profile-done').textContent = first ? 'Start drafting' : 'Done'
   $('#profile-dialog').showModal()
-}
-
-function renderPost(shown, profile) {
-  const { title } = PLATFORMS[shown.platform]
-  const post = $('#post')
-  if (post.className !== shown.platform) {
-    post.className = shown.platform
-    post.replaceChildren($('#t-' + shown.platform).content.cloneNode(true))
-  }
-
-  fill(post, { ...shown, ...pickProfile(profile) })
-  for (const grow of post.querySelectorAll('.grow')) {
-    const { value, dataset } = grow.querySelector('textarea')
-    grow.querySelector('.mirror').replaceChildren(...(dataset.field === 'text' && !title ? highlight(value) : [value]), '\u200b')
-  }
-  for (const user of post.querySelectorAll('.user')) {
-    user.textContent = profile.handle || 'handle'
-    post.style.setProperty('--user', user.offsetWidth + 5 + 'px')
-  }
-  renderAvatars(post, profile)
-}
-
-function renderMedia(parent, shown) {
-  const image = getBlob(shown.image)
-  for (const media of parent.querySelectorAll('.media')) {
-    media.classList.toggle('empty', !image)
-    if (!image) media.replaceChildren('Add image')
-    else if (media.firstChild?.src !== image) media.replaceChildren(el('img', { src: image, alt: '' }))
-  }
-
-  $('#image').hidden = !about(shown.platform).image
-  $('#image span').textContent = image ? 'Remove image' : 'Add image'
 }
 
 function renderCount(shown) {
@@ -333,9 +304,6 @@ function renderCount(shown) {
   wasOver = over
 }
 
-const highlight = text => text.split(/(https?:\/\/\S+|(?<![\p{L}\p{N}_&/])[#@][\p{L}\p{N}_]+)/u)
-  .map((part, i) => i % 2 ? el('b', {}, part) : part)
-
 const marked = (before, after) =>
   diff(before, after).map(({ type, text }) => type === 'same' ? text : el(type, {}, text))
 
@@ -348,17 +316,17 @@ function select(id, platform = null) {
   $('#list [aria-current]')?.scrollIntoView({ block: 'nearest' })
 }
 
-// Remembers a draft as it is now. Calling the result puts it back, leaving other drafts alone.
-function undo() {
-  const id = selected, platform = view, putBack = backup(current(load()))
-  return () => {
-    putBack()
-    select(id, platform)
-  }
-}
+setPlace({
+  get: () => ({ side, selected, view, skill: selectedSkill() }),
+  go(place) {
+    ({ side, selected, view } = place)
+    pickSkill(place.skill)
+    leading = false
+  },
+})
 
 function accept(suggestion) {
-  const back = undo()
+  const back = undoNext()
   edit(draft => {
     const platform = suggestion.platform ?? MAIN
     if (suggestion.title) setField(draft, platform, 'title', suggestion.title)
@@ -372,14 +340,14 @@ function accept(suggestion) {
 }
 
 function restoreTo(version) {
-  const back = undo()
+  const back = undoNext()
   edit(draft => restoreVersion(draft, version.id))
   play('undo')
   toast('Version restored', back)
 }
 
 function removeVersion(version) {
-  const back = undo()
+  const back = undoNext()
   update(data => {
     const draft = current(data)
     draft.versions = draft.versions.filter(v => v.id !== version.id)
@@ -400,15 +368,19 @@ $('#sides').onclick = ({ target }) => {
   side = target.dataset.side
   render()
 }
+onOpen(select)
 $('#new').onclick = () => side === 'skills' ? newSkill() : newDraft()
 $('#first').onclick = () => newDraft()
 
-function newDraft() {
+function newDraft(folder) {
   play('pop')
   hop()
   // An empty draft that is still around does the job.
-  const empty = load().drafts.find(d => isBlank(d) && !d.folder && !d.versions.length && !d.suggestions.length)
-  select(empty?.id ?? createDraft().id)
+  const empty = load().drafts.find(d => isBlank(d) && d.folder === folder && !d.versions.length && !d.suggestions.length)
+  const id = empty?.id ?? createDraft().id
+  if (folder && !empty) update(data => { data.drafts.find(d => d.id === id).folder = folder }, { quiet: true })
+  if (side === 'board') placeDraft(id)
+  select(id)
   focusWrite()
 }
 const isBlank = draft => !draft.name && !Object.keys(draft.variants).length && FIELDS.every(field => !draft[field])
@@ -418,16 +390,16 @@ function show(platform) {
   leading = false
   const draft = current(load())
   // Nothing written yet, so this also picks what the draft is for.
-  if (isBlank(draft)) edit(d => { d.platform = platform === MAIN ? undefined : platform })
+  if (isBlank(draft)) edit(d => { d.platform = platform === MAIN ? undefined : platform }, { quiet: true })
   else render()
 }
 $('#reset').onclick = () => {
-  const back = undo()
+  const back = undoNext()
   edit(draft => { delete draft.variants[view] })
   toast(`${label(view)} follows Draft again`, back)
 }
 $('#make-main').onclick = () => {
-  const back = undo()
+  const back = undoNext()
   const from = label(view)
   edit(draft => makeMain(draft, view))
   toast(`Draft now has the ${from} version`, back)
@@ -472,12 +444,12 @@ const typed = ({ target }) => {
 // Starting a new draft on a platform fills the main version too, so that the other platforms get it.
 function set(field, value) {
   if (view !== MAIN && isBlank(current(load()))) leading = true
-  edit(draft => setField(draft, leading ? MAIN : view, field, value))
+  edit(draft => setField(draft, leading ? MAIN : view, field, value), { key: field !== 'image' && `${view} ${field}` })
 }
 onWrite((text, rich) => edit(draft => {
   setField(draft, MAIN, 'text', text)
   if (rich) draft.rich = rich
-}))
+}, { key: 'write' }))
 const clicked = ({ target }) => {
   const button = target.closest('[data-pick]')
   if (button) pick(button.dataset.pick)
@@ -486,10 +458,7 @@ for (const area of [$('#post'), $('#write'), $('#profile-dialog')]) {
   area.addEventListener('input', typed)
   area.addEventListener('click', clicked)
 }
-$('#folder').onchange = ({ target }) => {
-  if (target.value === NEW) openFolder()
-  else move([selected], target.value)
-}
+$('#move').onclick = ({ currentTarget }) => openMenu(currentTarget, folderChoices(current(load())), 'Folder')
 
 $('#folder-cancel').onclick = () => $('#folder-dialog').close()
 
@@ -500,7 +469,7 @@ const dropMark = folder => {
   folder?.classList.add('drop')
 }
 sidebar.ondragover = event => {
-  if (side !== 'drafts' || !event.dataTransfer.types.includes(DRAGGED)) return
+  if (side === 'skills' || !event.dataTransfer.types.includes(DRAGGED)) return
   event.preventDefault()
   dropMark(event.target.closest('.folder') ?? $('#list'))
 }
@@ -515,7 +484,7 @@ sidebar.ondrop = event => {
   move([id], event.target.closest('.folder')?.dataset.folder)
 }
 
-$('#draft-name').oninput = ({ target }) => edit(draft => { draft.name = target.value })
+$('#draft-name').oninput = ({ target }) => edit(draft => { draft.name = target.value }, { key: 'name' })
 $('#profile').onclick = () => openProfile(false)
 $('#remove-photo').onclick = () => update(data => { delete data.profile.avatar })
 // Closing it any way counts as an answer, so it only opens by itself once.
@@ -556,22 +525,10 @@ $('main').ondrop = event => {
   if (file) useImage(file, 'image')
 }
 
-// localStorage holds about 5 MB, so images are scaled down before saving.
-async function shrink(file, size) {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, size / Math.min(bitmap.width, bitmap.height))
-  const canvas = el('canvas', { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) })
-  const context = canvas.getContext('2d')
-  context.fillStyle = '#fff'
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  return canvas.toDataURL('image/jpeg', 0.8)
-}
-
 const shown = () => content(current(load()), view)
 $('#image').onclick = () => {
   if (!shown().image) return pick('image')
-  const back = undo()
+  const back = undoNext()
   set('image', '')
   play('remove')
   toast('Image removed', back)
@@ -592,12 +549,77 @@ function copied(button, party) {
   if (party) confetti(button)
 }
 addEventListener('drafta-undo', () => play('undo'))
-$('#delete').onclick = () => {
-  const back = undo()
-  update(data => { data.drafts = data.drafts.filter(d => d.id !== selected) })
+function removeDraft(id) {
+  const back = undoNext()
+  update(data => { data.drafts = data.drafts.filter(d => d.id !== id) })
   play('remove')
   toast('Draft deleted', back)
 }
+$('#delete').onclick = () => removeDraft(selected)
+
+function duplicate(id) {
+  const copy = update(data => {
+    const draft = structuredClone(data.drafts.find(d => d.id === id))
+    Object.assign(draft, { id: newId(), updated: Date.now(), name: `${heading(draft) || 'Empty draft'} copy`, suggestions: [] })
+    data.drafts.push(draft)
+    return draft
+  })
+  play('pop')
+  if (side === 'drafts') select(copy.id)
+}
+
+function rename(id) {
+  select(id, id === selected ? view : null)
+  $('#draft-name').select()
+}
+
+$('#list').oncontextmenu = event => {
+  const button = event.target.closest('button'), folder = event.target.closest('.folder')
+  const data = load()
+  const draft = data.drafts.find(d => d.id === button?.dataset.key)
+  const name = !draft && folder?.dataset.folder
+  if (!draft && !name) return
+  event.preventDefault()
+  const at = menuPlace(event, button ?? folder)
+  if (name) {
+    const closed = data.folded.includes(name)
+    return openMenu(at, [
+      { label: closed ? 'Open' : 'Close', icon: 'i-down', run: () => fold(name, !closed) },
+      { label: 'New draft here', icon: 'i-plus', run: () => { newDraft(name) } },
+      { label: 'Rename', icon: 'i-edit', run: () => openFolder(name) },
+      null,
+      { label: 'Remove folder, keep drafts', icon: 'i-close', run: () => removeFolder(name) },
+    ], name)
+  }
+  openMenu(at, [
+    ...side === 'board' ? [{ label: 'Open', icon: 'i-doc', run: () => select(draft.id) }]
+      : [{ label: 'Put on the board', icon: 'i-board', run: () => { side = 'board'; render(); placeDraft(draft.id) } }],
+    { label: 'Rename', icon: 'i-edit', run: () => rename(draft.id) },
+    { label: 'Move to folder', icon: 'i-folder', items: folderChoices(draft) },
+    { label: 'Duplicate', icon: 'i-copy', run: () => duplicate(draft.id) },
+    { label: 'Copy text', icon: 'i-text', run: async () => { if (await copy(draft.text, 'Text copied', htmlOf(draft))) play('copy') } },
+    null,
+    { label: 'Delete', icon: 'i-trash', danger: true, run: () => removeDraft(draft.id) },
+  ], heading(draft))
+}
+
+// One undo for the whole site. Fields that aren't saved as you type, such as a folder's name, keep the browser's own.
+const ownUndo = target => target.closest?.('dialog, #link-form')
+function step(event, again) {
+  event.preventDefault()
+  event.stopPropagation()
+  if ($('dialog[open]')) return
+  play((again ? redo : undo)() ? again ? 'pop' : 'undo' : 'tap')
+}
+addEventListener('keydown', event => {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey || ownUndo(event.target)) return
+  const key = event.key.toLowerCase()
+  if (key === 'z') step(event, event.shiftKey)
+  else if (key === 'y' && !event.shiftKey) step(event, true)
+}, true)
+addEventListener('beforeinput', event => {
+  if (/^history/.test(event.inputType) && !ownUndo(event.target)) step(event, event.inputType === 'historyRedo')
+}, true)
 
 function followLink() {
   try {

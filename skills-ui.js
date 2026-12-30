@@ -1,7 +1,9 @@
 // The skills side of the page: a list, and an editor made of plain fields.
-import { load, update, newId, addBlob, backup } from './store.js'
+import { load, update, newId, addBlob } from './store.js'
 import { LIMITS, nameOf, problems, filePath, skillFile, createSkill, findSkill, zipSkill } from './skills.js'
 import { $, el, icon, fill, toast, copy } from './dom.js'
+import { undoNext } from './history.js'
+import { openMenu, menuPlace } from './menu.js'
 
 const OUTLINE = {
   title: 'Tone of voice',
@@ -28,12 +30,14 @@ const BIGGEST = 1e6
 let selected = null
 const openFiles = new Set()
 
-const edit = change => update(data => {
+const edit = (change, options) => update(data => {
   const skill = data.skills.find(s => s.id === selected)
   change(skill)
   skill.updated = Date.now()
-})
+}, options)
 
+export const selectedSkill = () => selected
+export const pickSkill = id => { selected = id }
 export function selectSkill(id) {
   selected = id
   renderSkills()
@@ -52,6 +56,7 @@ export function renderSkills() {
     $('#skill-list').replaceChildren(...skills.map(s => {
       const button = el('button', { onclick: () => selectSkill(s.id) },
         el('strong', {}, s.title.trim() || 'Untitled skill'), el('small', {}, problems(s)[0] ?? nameOf(s)))
+      button.dataset.key = s.id
       if (s.id === selected) button.setAttribute('aria-current', 'true')
       return el('li', {}, button)
     }))
@@ -103,7 +108,7 @@ const input = (field, label, props) => {
 }
 const remove = (list, label) => {
   const button = el('button', { className: 'quiet remove', title: label, onclick: ({ currentTarget }) => {
-    const { id } = currentTarget.closest('[data-id]').dataset, back = undo()
+    const { id } = currentTarget.closest('[data-id]').dataset, back = undoNext()
     edit(skill => { skill[list] = skill[list].filter(item => item.id !== id) })
     toast(list === 'files' ? 'File removed' : 'Link removed', back)
   } }, icon('i-close'))
@@ -131,16 +136,11 @@ function newFile(file) {
   return row
 }
 
-function undo() {
-  const id = selected, putBack = backup(findSkill(id), 'skills')
-  return () => { putBack(); selectSkill(id) }
-}
-
 $('#skill').addEventListener('input', ({ target }) => {
   const { field } = target.dataset
   if (!field) return
   const list = target.closest('ul')?.dataset.list, id = target.closest('[data-id]')?.dataset.id
-  edit(skill => { (list ? skill[list].find(item => item.id === id) : skill)[field] = target.value })
+  edit(skill => { (list ? skill[list].find(item => item.id === id) : skill)[field] = target.value }, { key: `${id} ${field}` })
 })
 // Paths are tidied once you are done typing them.
 $('#skill-files').addEventListener('change', ({ target }) => {
@@ -217,19 +217,36 @@ $('#skill').ondrop = event => {
 }
 
 $('#skill-preview').ontoggle = () => renderSkills()
-$('#copy-skill').onclick = () => {
-  const skill = findSkill(selected)
+const copySkill = skill => {
   const files = skill.files.filter(f => !f.data).map(f => `<file path="${f.path}">\n${f.text}\n</file>`)
   copy([`Follow this skill when you write for me.\n\n<skill>\n${skillFile(skill)}</skill>`, ...files].join('\n\n'), 'Copied. Paste it into your AI.')
 }
-$('#download-skill').onclick = () => {
-  const skill = findSkill(selected)
+const downloadSkill = skill => {
   const link = el('a', { href: URL.createObjectURL(zipSkill(skill)), download: nameOf(skill) + '.zip' })
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 10000)
 }
-$('#delete-skill').onclick = () => {
-  const back = undo()
-  update(data => { data.skills = data.skills.filter(s => s.id !== selected) })
+const deleteSkill = ({ id }) => {
+  const back = undoNext()
+  update(data => { data.skills = data.skills.filter(s => s.id !== id) })
   toast('Skill deleted', back)
+}
+$('#copy-skill').onclick = () => copySkill(findSkill(selected))
+$('#download-skill').onclick = () => downloadSkill(findSkill(selected))
+$('#delete-skill').onclick = () => deleteSkill(findSkill(selected))
+
+$('#skill-list').oncontextmenu = event => {
+  const button = event.target.closest('button'), skill = button && findSkill(button.dataset.key)
+  if (!skill) return
+  event.preventDefault()
+  const ready = !problems(skill).length
+  openMenu(menuPlace(event, button), [
+    { label: 'Edit', icon: 'i-edit', run: () => { selectSkill(skill.id); $('#skill-title').focus() } },
+    ...ready ? [
+      { label: 'Copy for AI', icon: 'i-spark', run: () => copySkill(skill) },
+      { label: 'Download', icon: 'i-download', run: () => downloadSkill(skill) },
+    ] : [],
+    null,
+    { label: 'Delete', icon: 'i-trash', danger: true, run: () => deleteSkill(skill) },
+  ], nameOf(skill))
 }

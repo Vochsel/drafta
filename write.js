@@ -6,6 +6,7 @@ import { $ } from './dom.js'
 let shown = {} // The draft in the editor: its id, text and formatting.
 let changed = () => {}
 const kit = StarterKit.configure({
+  undoRedo: false, // The site has its own, see history.js.
   code: false, codeBlock: false, horizontalRule: false, trailingNode: false,
   heading: { levels: [2] },
   link: { openOnClick: false, defaultProtocol: 'https' },
@@ -45,14 +46,19 @@ function spaced(html) {
 export function renderWrite(draft) {
   const rich = JSON.stringify(draft.rich)
   if (draft.id === shown.id && draft.text === shown.text && rich === shown.rich) return
+  const shownBefore = shown.id
   shown = { id: draft.id, text: draft.text, rich }
+  const same = draft.id === shownBefore
   let doc
   try {
     doc = editor.schema.nodeFromJSON(docOf(draft))
     doc.check()
   } catch { doc = editor.schema.nodeFromJSON(fromPlain(draft.text)) }
   // A new state, so that undo never brings back the text of another draft.
-  editor.view.updateState(EditorState.create({ doc, plugins: editor.state.plugins }))
+  const { state } = editor, end = same && state.doc.content.findDiffEnd(doc.content)
+  editor.view.updateState(EditorState.create({ doc, plugins: state.plugins }))
+  // The cursor stays with what changed.
+  if (end) editor.commands.setTextSelection(Math.max(end.b, doc.content.findDiffStart(state.doc.content) ?? 0))
   renderTools()
 }
 
