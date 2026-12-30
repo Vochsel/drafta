@@ -122,6 +122,13 @@ h1 .mascot { width: 32px; height: 32px; }
 #look label:has(:focus-visible) { outline: 2px solid var(--link); }
 .swatch { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: linear-gradient(135deg, var(--brand) 50%, var(--swatch) 50%); }
 #look .modes { margin-top: 18px; }
+#look .switch { clear: both; display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; font-weight: 800; }
+#look fieldset + fieldset { display: flow-root; }
+#look .switch:has(:checked) { background: none; }
+#look .switch input { position: relative; appearance: none; opacity: 1; width: 40px; height: 24px; margin: 0; border-radius: 12px; background: color-mix(in oklab, var(--dim), transparent 55%); cursor: pointer; transition: background .2s; }
+#look .switch input::before { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0004; transition: translate .2s; }
+#look .switch input:checked { background: var(--link); }
+#look .switch input:checked::before { translate: 16px 0; }
 .modes label { float: left; padding: 6px 13px; border-radius: 10px; color: var(--dim); }
 #look .modes label:has(:checked) { color: var(--ink); }
 #profile { flex: 1; min-width: 0; border-color: transparent; background: var(--bg); display: flex; font-weight: 700; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; }
@@ -144,7 +151,7 @@ dialog .photo { display: flex; align-items: center; gap: 8px; }
 dialog .photo .avatar { width: 72px; height: 72px; font-size: 28px; margin-right: 8px; }
 #profile-done { padding: 10px; }
 
-main { padding: 28px 28px 80px; min-width: 0; }
+main { padding: 28px 28px 80px; min-width: 0; overflow-x: clip; }
 #editor { display: grid; gap: 28px; max-width: 760px; margin: 0 auto; }
 #work, #history { min-width: 0; }
 #title { display: flex; align-items: center; gap: 4px; margin-bottom: 14px; }
@@ -278,9 +285,35 @@ del { background: var(--del); }
   #history { padding-top: 5px; }
 }
 
+/* Where the highlight is, juice.js slides it there. */
+:is(#platforms, #types, #sides) button { position: relative; isolation: isolate; }
+:is(#platforms, #types, #sides) button[aria-pressed=true] { background: none; }
+:is(#platforms, #types, #sides) button[aria-pressed=true]::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--tint); transform-origin: 0 50%; }
+.confetti { position: fixed; z-index: 9; inset: 0; pointer-events: none; overflow: hidden; }
+.confetti i { position: absolute; width: 8px; height: 8px; }
+h1 .mascot { cursor: pointer; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
 @media (prefers-reduced-motion: no-preference) {
   .eyes { transform-origin: 0 28px; animation: blink 6s infinite; }
+  .eyes, .glint { translate: var(--look, 0 0); transition: translate .12s; }
   @keyframes blink { 0%, 96%, 100% { transform: none; } 98% { transform: scaleY(.1); } }
+  .mascot.big { animation: bob 3.500s ease-in-out infinite; }
+  @keyframes bob { 50% { translate: 0 -6px; rotate: 1.500deg; } }
+  button { transition: scale .15s, border-color .15s, background-color .15s; }
+  button:active:not(.strong, .media, #list button) { scale: .95; }
+  button.strong { transition: translate .08s, box-shadow .08s, background-color .15s; }
+  :is(#copy-ai, #save-version, #look label):hover .icon { animation: wiggle .4s; }
+  @keyframes wiggle { 25% { rotate: -12deg; } 75% { rotate: 12deg; } }
+  .swatch { transition: scale .25s cubic-bezier(.3, 1.800, .5, 1); }
+  .palettes label:hover .swatch { scale: 1.120; }
+  #toast { animation: rise .4s cubic-bezier(.3, 1.500, .5, 1); }
+  @keyframes rise { from { opacity: 0; translate: 0 24px; scale: .92; } }
+  dialog, #look { transition: opacity .2s, translate .3s cubic-bezier(.3, 1.400, .5, 1), scale .3s cubic-bezier(.3, 1.400, .5, 1), overlay .2s allow-discrete, display .2s allow-discrete; }
+  dialog:not([open]), #look:not(:popover-open) { opacity: 0; translate: 0 12px; scale: .96; }
+  @starting-style { dialog[open], #look:popover-open { opacity: 0; translate: 0 16px; scale: .94; } }
+  dialog::backdrop { animation: fade .2s; }
+  @keyframes fade { from { opacity: 0; } }
 }
 
 /* No room for all the names, so only the open tab has one. */

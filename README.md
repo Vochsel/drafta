@@ -42,6 +42,8 @@ A skill is something you want your AI to know every time, such as your tone of v
 
 The palette button beside your profile changes Drafta's colours and switches between light, dark and your system's setting. The previews follow light and dark, but always keep the platform's own colours.
 
+The same menu turns sounds off. Animations stop when your system asks for reduced motion.
+
 ## Updating the editor
 
 `tiptap.js` is [Tiptap](tiptap-LICENSE.txt) in one file, so the site itself needs no build. It exports `Editor` and `generateHTML` from `@tiptap/core`, the default of `@tiptap/starter-kit` as `StarterKit`, `Placeholder` from `@tiptap/extensions`, `EditorState` from `@tiptap/pm/state` and `Slice` from `@tiptap/pm/model`. Put those exports in a file and run `esbuild in.js --bundle --minify --format=esm --outfile=tiptap.js`.

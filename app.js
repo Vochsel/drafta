@@ -6,6 +6,7 @@ import { openLink, promptFor, registerTools } from './ai.js'
 import { diff } from './text.js'
 import { $, el, icon, fill, toast, copy } from './dom.js'
 import { renderWrite, onWrite, focusWrite, htmlOf } from './write.js'
+import { play, enter, pop, shake, hop, glide, confetti, tick, reveal, soundOn, setSound } from './juice.js'
 import { renderSkills, newSkill } from './skills-ui.js'
 
 const DRAGGED = 'application/x-drafta'
@@ -30,6 +31,7 @@ function render() {
   const { profile } = data
   renderProfile(profile)
   for (const button of $('#sides').children) button.setAttribute('aria-pressed', button.dataset.side === side)
+  glide($('#sides'))
   $('#new').textContent = side === 'skills' ? 'New skill' : 'New draft'
   for (const node of document.querySelectorAll('.drafts, .skills')) node.hidden = !node.classList.contains(side)
   if (side === 'skills') return renderSkills()
@@ -59,6 +61,14 @@ function render() {
   } else renderPost(shown, profile)
   renderMedia($(isMain ? '#write' : '#post'), shown)
   renderCount(shown)
+  const place = `${selected} ${view}`
+  if (place !== shownPlace) {
+    // Tabs come in from the side they are on.
+    const tabs = [MAIN, ...Object.keys(PLATFORMS)], [id, was] = (shownPlace ?? '').split(' ')
+    const x = id === selected ? Math.sign(tabs.indexOf(view) - tabs.indexOf(was)) * 18 : 0
+    if (shownPlace) enter($(isMain ? '#write' : '#post'), { x, y: x ? 0 : 12 })
+    shownPlace = place
+  }
 
   $('#suggestions').replaceChildren(...draft.suggestions.map(s => {
     const card = el('div', { className: 'card' })
@@ -86,7 +96,7 @@ const firstLine = draft => {
 const isEmpty = draft => !draft.title && !draft.text
 const heading = draft => draft.name?.trim() || firstLine(draft)
 const usedPlatforms = draft => [...new Set([draft.platform, ...variations(draft)])].filter(Boolean)
-let drawnList
+let drawnList, listed, shownPlace, wasOver = false
 
 function renderList(data, drafts) {
   const item = draft => {
@@ -113,7 +123,7 @@ function renderList(data, drafts) {
   const folder = name => {
     const inside = drafts.filter(d => d.folder === name)
     const closed = data.folded.includes(name)
-    const toggle = el('button', { className: 'name', onclick: () => fold(name, !closed) },
+    const toggle = el('button', { className: 'name', onclick: () => { play(closed ? 'open' : 'close'); fold(name, !closed) } },
       icon('i-down'), el('span', {}, name), el('small', {}, inside.length))
     toggle.setAttribute('aria-expanded', !closed)
     toggle.dataset.key = 'folder ' + name
@@ -138,6 +148,9 @@ function renderList(data, drafts) {
   const focused = $('#list').contains(document.activeElement) && document.activeElement.dataset.key
   $('#list').replaceChildren(...folders(data).map(folder), ...drafts.filter(d => !d.folder).map(item))
   $('#list > .folder + li:not(.folder)')?.classList.add('loose')
+  const keys = [...$('#list').querySelectorAll('[data-key]')]
+  if (listed) keys.filter(b => !listed.has(b.dataset.key)).forEach((b, i) => enter(b, { x: -10, y: 0, delay: Math.min(i, 8) * 25 }))
+  listed = new Set(keys.map(b => b.dataset.key))
   if (focused) [...$('#list').querySelectorAll('button')].find(b => b.dataset.key === focused)?.focus()
 }
 
@@ -201,6 +214,8 @@ function renderPlatforms(draft) {
     }))
   }
   for (const button of $('#types').children) mark(button, button.dataset.platform === view, [button.dataset.platform])
+  glide($('#platforms'))
+  glide($('#types'))
   const isMain = view === MAIN
   const changed = isMain ? [] : differences(draft, view).map(field => field === 'title' ? PLATFORMS[view].title : field === 'to' ? 'recipients' : field)
   $('#status').textContent = isMain ? 'Every platform follows this text.'
@@ -304,6 +319,7 @@ function renderCount(shown) {
   const { limit, count, titleLimit } = about(shown.platform)
   const words = shown.text.match(/\S+/g)?.length ?? 0
   if (shown.platform === MAIN) {
+    wasOver = false
     $('#count').textContent = `${words} word${words === 1 ? '' : 's'}  ·  ${count(shown.text)} characters`
     $('#count').className = ''
     return
@@ -311,7 +327,10 @@ function renderCount(shown) {
   const parts = [[count(shown.text), limit]]
   if (titleLimit) parts.unshift([shown.title.length, titleLimit])
   $('#count').textContent = parts.map(([n, max]) => max ? `${n} / ${max}` : `${n}`).join('  ·  ')
-  $('#count').className = parts.some(([n, max]) => n > max) ? 'over' : ''
+  const over = parts.some(([n, max]) => n > max)
+  $('#count').className = over ? 'over' : ''
+  if (over && !wasOver) { shake($('#count')); play('over') }
+  wasOver = over
 }
 
 const highlight = text => text.split(/(https?:\/\/\S+|(?<![\p{L}\p{N}_&/])[#@][\p{L}\p{N}_]+)/u)
@@ -347,12 +366,15 @@ function accept(suggestion) {
     draft.suggestions = draft.suggestions.filter(s => s.id !== suggestion.id)
     view = platform
   })
+  play('save')
+  hop()
   toast('Draft updated', back)
 }
 
 function restoreTo(version) {
   const back = undo()
   edit(draft => restoreVersion(draft, version.id))
+  play('undo')
   toast('Version restored', back)
 }
 
@@ -362,6 +384,7 @@ function removeVersion(version) {
     const draft = current(data)
     draft.versions = draft.versions.filter(v => v.id !== version.id)
   })
+  play('remove')
   toast('Version deleted', back)
 }
 
@@ -381,6 +404,8 @@ $('#new').onclick = () => side === 'skills' ? newSkill() : newDraft()
 $('#first').onclick = () => newDraft()
 
 function newDraft() {
+  play('pop')
+  hop()
   // An empty draft that is still around does the job.
   const empty = load().drafts.find(d => isBlank(d) && !d.folder && !d.versions.length && !d.suggestions.length)
   select(empty?.id ?? createDraft().id)
@@ -410,6 +435,8 @@ $('#make-main').onclick = () => {
 const saveNow = () => {
   let saved
   update(data => { saved = saveVersion(current(data)) })
+  play(saved ? 'save' : 'tap')
+  if (saved) { tick($('#save-version')); enter($('#versions .card'), { y: -10 }) }
   toast(saved ? 'Version saved' : 'This version is already saved')
 }
 $('#save-version').onclick = saveNow
@@ -421,6 +448,8 @@ addEventListener('keydown', event => {
 $('#platforms').onclick = ({ target }) => {
   const group = target.closest('button')?.dataset.group
   if (!group || group === groupOf(view)) return
+  play([...$('#platforms').children].findIndex(b => b.dataset.group === group))
+  pop(target.closest('button').querySelector('.icon'))
   if (group === MAIN) return show(MAIN)
   // Opens the post type already in use, if there is one.
   const { platforms } = GROUPS[group], draft = current(load())
@@ -482,6 +511,7 @@ sidebar.ondrop = event => {
   if (!id) return
   event.preventDefault()
   dropMark()
+  play('drop')
   move([id], event.target.closest('.folder')?.dataset.folder)
 }
 
@@ -543,18 +573,29 @@ $('#image').onclick = () => {
   if (!shown().image) return pick('image')
   const back = undo()
   set('image', '')
+  play('remove')
   toast('Image removed', back)
 }
-$('#copy').onclick = () => {
+$('#copy').onclick = async () => {
   const draft = current(load())
   // Emails and documents can take the formatting. Social posts are plain text.
   const formatted = view === MAIN || about(view).to && shown().text === draft.text
-  copy(shown().text, 'Text copied', formatted && htmlOf(draft))
+  if (await copy(shown().text, 'Text copied', formatted && htmlOf(draft))) copied($('#copy'), true)
 }
-$('#copy-ai').onclick = () => copy(promptFor(current(load()), view), 'Copied. Paste it into your AI, then open the link it gives you.')
+$('#copy-ai').onclick = async () => {
+  if (await copy(promptFor(current(load()), view), 'Copied. Paste it into your AI, then open the link it gives you.')) copied($('#copy-ai'))
+}
+function copied(button, party) {
+  play('copy')
+  tick(button)
+  hop()
+  if (party) confetti(button)
+}
+addEventListener('drafta-undo', () => play('undo'))
 $('#delete').onclick = () => {
   const back = undo()
   update(data => { data.drafts = data.drafts.filter(d => d.id !== selected) })
+  play('remove')
   toast('Draft deleted', back)
 }
 
@@ -576,10 +617,16 @@ function applyLook() {
   for (const meta of document.querySelectorAll('[name=theme-color]')) meta.content = color
 }
 
-$('#look').onchange = () => {
+let pointer = {}
+$('#look').addEventListener('pointerdown', ({ clientX: x, clientY: y }) => { pointer = { x, y } })
+$('#look').addEventListener('keydown', () => { pointer = {} })
+$('#sound').checked = soundOn()
+$('#look').onchange = ({ target }) => {
+  if (target.id === 'sound') return setSound(target.checked)
+  play(target.name === 'palette' ? [...$('#look').elements.palette].indexOf(target) : 'tap')
   const { palette, mode } = $('#look').elements
   localStorage.setItem('drafta-look', `${palette.value} ${mode.value}`)
-  applyLook()
+  reveal(applyLook, pointer)
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook)
 addEventListener('storage', applyLook)

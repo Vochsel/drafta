@@ -31,7 +31,9 @@ export function toast(message, back) {
   const [text, button] = $('#toast').children
   text.textContent = message
   button.hidden = !back
-  button.onclick = () => { $('#toast').hidden = true; back() }
+  button.onclick = () => { $('#toast').hidden = true; back(); dispatchEvent(new Event('drafta-undo')) }
+  $('#toast').hidden = true // Starts its entrance again.
+  $('#toast').offsetWidth
   $('#toast').hidden = false
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => { $('#toast').hidden = true }, back ? 8000 : 3000)
@@ -43,6 +45,7 @@ export const copy = async (text, message, html) => {
     if (html) await navigator.clipboard.write([new ClipboardItem({ ...part('text/plain', text), ...part('text/html', html) })])
     else await navigator.clipboard.writeText(text)
     toast(message)
+    return true
   }
   catch { toast('The browser blocked copying') }
 }
