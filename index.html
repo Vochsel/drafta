@@ -17,7 +17,24 @@
     <button id="new">New draft</button>
   </header>
   <ul id="list"></ul>
+  <button id="profile"><span class="avatar"></span><span id="profile-name"></span><small>Edit</small></button>
 </aside>
+
+<dialog id="profile-dialog" aria-labelledby="profile-title">
+  <form method="dialog">
+    <h2 id="profile-title"></h2>
+    <p>Your drafts show this, just like a real post. It stays in this browser.</p>
+    <div class="photo">
+      <button type="button" class="avatar" data-pick="avatar" aria-label="Choose a profile photo"></button>
+      <button type="button" data-pick="avatar" id="photo"></button>
+      <button type="button" class="quiet" id="remove-photo">Remove</button>
+    </div>
+    <label>Name <input data-field="name" autocomplete="name" autofocus></label>
+    <label>Handle <input data-field="handle" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Used on X and Instagram"></label>
+    <label>Headline <input data-field="headline" autocomplete="off" placeholder="Used on LinkedIn"></label>
+    <button id="profile-done"></button>
+  </form>
+</dialog>
 
 <main>
   <div id="editor" hidden>

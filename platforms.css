@@ -8,7 +8,6 @@
 #post .dim { color: var(--soft); white-space: nowrap; }
 #post .top, #post .actions, #post .who, #post .actions span { display: flex; align-items: center; }
 #post .who { min-width: 0; }
-#post .avatar { flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: light-dark(#cfd6dc, #48505a) center / cover; color: light-dark(#444, #ddd); font: 600 16px/1 var(--system); }
 #post .media { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: light-dark(#eceef0, #26292d); color: light-dark(#5c6167, #a5abb1); font: 500 14px/1 var(--system); }
 #post .media img { display: block; width: 100%; height: 100%; object-fit: cover; }
 

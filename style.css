@@ -21,15 +21,33 @@ button.quiet { background: none; border-color: transparent; color: var(--dim); }
 :focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
 a { color: var(--link); }
 
-aside { border-right: 1px solid var(--line); padding: 16px 12px; height: 100vh; position: sticky; top: 0; overflow-y: auto; }
+aside { border-right: 1px solid var(--line); padding: 16px 12px; height: 100vh; position: sticky; top: 0; overflow-y: auto; display: flex; flex-direction: column; }
 aside header { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 12px; }
 h1 { font-size: 18px; margin: 0; }
-#list { list-style: none; margin: 0; padding: 0; }
+#list { list-style: none; margin: 0 0 12px; padding: 0; }
 #list button { width: 100%; text-align: left; background: none; border-color: transparent; padding: 8px 10px; }
 #list button:hover { background: var(--panel); }
 #list button[aria-current] { background: var(--panel); border-color: var(--line); }
 #list strong { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #list small { color: var(--dim); }
+
+.avatar { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: light-dark(#cfd6dc, #48505a) center / cover; color: light-dark(#444, #ddd); font: 600 16px/1 system-ui, sans-serif; }
+#profile { position: sticky; bottom: 0; margin-top: auto; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; }
+#profile .avatar { width: 28px; height: 28px; font-size: 13px; }
+#profile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#profile small { margin-left: auto; color: var(--dim); }
+
+dialog { width: 400px; max-width: calc(100vw - 32px); border: 0; border-radius: 16px; padding: 28px; background: var(--panel); color: var(--ink); box-shadow: 0 20px 60px #0004; }
+dialog::backdrop { background: #0007; }
+dialog form { display: grid; gap: 16px; }
+dialog h2 { margin: 0; font-size: 22px; }
+dialog p { margin: -10px 0 0; color: var(--dim); }
+dialog label { display: grid; gap: 6px; font-weight: 500; }
+dialog input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-weight: 400; }
+dialog input::placeholder { color: var(--dim); }
+dialog .photo { display: flex; align-items: center; gap: 8px; }
+dialog .photo .avatar { width: 72px; height: 72px; font-size: 28px; margin-right: 8px; }
+#profile-done { background: var(--ink); border-color: var(--ink); color: var(--bg); padding: 10px; font-weight: 500; }
 
 main { padding: 40px 20px; min-width: 0; }
 #editor { max-width: 720px; margin: 0 auto; }

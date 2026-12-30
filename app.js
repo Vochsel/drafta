@@ -33,6 +33,8 @@ function render() {
     return el('li', {}, button)
   }))
 
+  renderProfile(profile)
+
   $('#editor').hidden = !draft
   $('#empty').hidden = !!draft
   if (!draft) return
@@ -50,6 +52,38 @@ function render() {
   }))
 }
 
+const pickProfile = profile => Object.fromEntries(PROFILE.map(field => [field, profile[field]]))
+
+function fill(parent, values) {
+  for (const input of parent.querySelectorAll('[data-field]')) {
+    const value = values[input.dataset.field] ?? ''
+    // Setting value moves the cursor, so leave it alone when nothing changed.
+    if (input.value !== value) input.value = value
+  }
+}
+
+function renderAvatars(parent, profile) {
+  for (const avatar of parent.querySelectorAll('.avatar')) {
+    avatar.style.backgroundImage = profile.avatar ? `url(${profile.avatar})` : ''
+    avatar.textContent = profile.avatar ? '' : (profile.name || profile.handle || '').trim().slice(0, 1).toUpperCase()
+  }
+}
+
+function renderProfile(profile) {
+  renderAvatars($('#profile'), profile)
+  renderAvatars($('#profile-dialog'), profile)
+  fill($('#profile-dialog'), profile)
+  $('#profile-name').textContent = profile.name?.trim() || 'Set up your profile'
+  $('#photo').textContent = profile.avatar ? 'Change photo' : 'Add photo'
+  $('#remove-photo').hidden = !profile.avatar
+}
+
+function openProfile(first) {
+  $('#profile-title').textContent = first ? 'Welcome to Drafta' : 'Your profile'
+  $('#profile-done').textContent = first ? 'Start drafting' : 'Done'
+  $('#profile-dialog').showModal()
+}
+
 function renderPost(draft, profile) {
   const { limit, count, image, title, titleLimit } = PLATFORMS[draft.platform]
   const post = $('#post')
@@ -59,12 +93,7 @@ function renderPost(draft, profile) {
   }
   for (const b of $('#platforms').children) b.setAttribute('aria-pressed', b.dataset.platform === draft.platform)
 
-  for (const input of post.querySelectorAll('[data-field]')) {
-    const field = input.dataset.field
-    const value = (PROFILE.includes(field) ? profile : draft)[field] ?? ''
-    // Setting value moves the cursor, so leave it alone when nothing changed.
-    if (input.value !== value) input.value = value
-  }
+  fill(post, { ...draft, ...pickProfile(profile) })
   for (const grow of post.querySelectorAll('.grow')) {
     const { value, dataset } = grow.querySelector('textarea')
     grow.querySelector('.mirror').replaceChildren(...(dataset.field === 'text' && !title ? highlight(value) : [value]), '\u200b')
@@ -73,10 +102,7 @@ function renderPost(draft, profile) {
     user.textContent = profile.handle || 'handle'
     post.style.setProperty('--user', user.offsetWidth + 5 + 'px')
   }
-  for (const avatar of post.querySelectorAll('.avatar')) {
-    avatar.style.backgroundImage = profile.avatar ? `url(${profile.avatar})` : ''
-    avatar.textContent = profile.avatar ? '' : (profile.name || profile.handle || '').trim().slice(0, 1).toUpperCase()
-  }
+  renderAvatars(post, profile)
   for (const media of post.querySelectorAll('.media')) {
     media.classList.toggle('empty', !draft.image)
     if (!draft.image) media.replaceChildren('Add image')
@@ -129,6 +155,8 @@ function select(id) {
 
 let toastTimer
 function toast(message, undo) {
+  // An open window covers the rest of the page, so the message goes inside it.
+  ;($('dialog[open]') ?? document.body).append($('#toast'))
   const [text, button] = $('#toast').children
   text.textContent = message
   button.hidden = !undo
@@ -180,16 +208,24 @@ $('#platforms').append(...Object.entries(PLATFORMS).map(([id, { label }]) => {
   return button
 }))
 
-$('#post').oninput = ({ target }) => {
+const typed = ({ target }) => {
   const field = target.dataset.field
   if (field === 'handle') target.value = target.value.replace(/^@/, '')
   if (PROFILE.includes(field)) update(data => { data.profile[field] = target.value })
   else edit(draft => { draft[field] = target.value })
 }
-$('#post').onclick = ({ target }) => {
+const clicked = ({ target }) => {
   const button = target.closest('[data-pick]')
   if (button) pick(button.dataset.pick)
 }
+for (const area of [$('#post'), $('#profile-dialog')]) {
+  area.addEventListener('input', typed)
+  area.addEventListener('click', clicked)
+}
+$('#profile').onclick = () => openProfile(false)
+$('#remove-photo').onclick = () => update(data => { delete data.profile.avatar })
+// Closing it any way counts as an answer, so it only opens by itself once.
+$('#profile-dialog').onclose = () => update(data => { data.profile.welcomed = true })
 $('#post').addEventListener('focusin', markCut)
 $('#post').addEventListener('focusout', () => setTimeout(markCut))
 
@@ -252,3 +288,6 @@ if (load().profile.handle?.startsWith('@')) update(data => { data.profile.handle
 render()
 followLink()
 registerTools()
+
+const { profile } = load()
+if (!profile.welcomed && !profile.name) openProfile(true)
