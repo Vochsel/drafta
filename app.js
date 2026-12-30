@@ -1,13 +1,14 @@
 import {
-  load, update, createDraft, content, setField, addBlob, getBlob, folders, variations, differences, standsAlone, makeMain, newId,
+  load, update, createDraft, content, setField, folders, ready, variations, differences, standsAlone, makeMain, newId,
   saveVersion, restoreVersion, sameAs, about, MAIN, PLATFORMS, GROUPS, FIELDS, groupOf,
 } from './store.js'
 import { openLink, promptFor, registerTools } from './ai.js'
 import { diff } from './text.js'
 import { undo, redo, undoNext, setPlace } from './history.js'
 import { openMenu, menuPlace } from './menu.js'
-import { $, el, icon, fill, toast, copy, shrink, FULL } from './dom.js'
-import { drawPost, drawMedia, renderAvatars, PROFILE } from './preview.js'
+import { $, el, icon, fill, toast, copy, FULL } from './dom.js'
+import { kindOf, drawMedia, togglePlay, stopHidden, shrink, takeMedia, mediaIn, mediaActions, downloadAll, downloadText } from './media.js'
+import { drawPost, renderAvatars, PROFILE } from './preview.js'
 import { renderWrite, onWrite, focusWrite, htmlOf } from './write.js'
 import { play, enter, pop, shake, hop, glide, confetti, tick, reveal, soundOn, setSound } from './juice.js'
 import { renderSkills, newSkill, selectedSkill, pickSkill } from './skills-ui.js'
@@ -60,9 +61,13 @@ function render() {
     fill($('#write'), shown)
     renderWrite(draft)
   } else drawPost($('#post'), shown, profile)
-  drawMedia($(isMain ? '#write' : '#post'), shown.image, 'Add image')
+  const kind = kindOf(shown.image)
+  if (isMain) drawMedia($('#write .media'), shown.image, '')
+  for (const media of document.querySelectorAll('#write .media, #post .media'))
+    media.setAttribute('aria-label', kind === 'video' ? 'Play or pause the video' : kind ? 'Change the image' : 'Add an image or video')
   $('#image').hidden = !about(view).image
-  $('#image span').textContent = getBlob(shown.image) ? 'Remove image' : 'Add image'
+  $('#image span').textContent = kind === 'video' ? 'Video' : kind ? 'Image' : 'Add image or video'
+  $('#image').classList.toggle('has', !!kind)
   renderCount(shown)
   const place = `${selected} ${view}`
   if (place !== shownPlace) {
@@ -229,7 +234,7 @@ function renderPlatforms(draft) {
   glide($('#platforms'))
   glide($('#types'))
   const isMain = view === MAIN
-  const changed = isMain ? [] : differences(draft, view).map(field => field === 'title' ? PLATFORMS[view].title : field === 'to' ? 'recipients' : field)
+  const changed = isMain ? [] : differences(draft, view).map(field => field === 'title' ? PLATFORMS[view].title : field === 'to' ? 'recipients' : field === 'image' ? kindOf(content(draft, view).image) ?? 'image' : field)
   $('#status').textContent = isMain ? 'Every platform follows this text.'
     : leading ? 'Also fills Draft, as that was empty.'
       : !changed.length ? `Same as Draft. Changes here stay on ${label(view)}.`
@@ -249,7 +254,7 @@ function renderVersion(draft, version) {
     const others = [MAIN, ...Object.keys(PLATFORMS)].filter(p => p !== view && [draft, version].some(v => p === MAIN || variations(v).includes(p)) &&
       FIELDS.some(field => content(version, p)[field] !== content(draft, p)[field]))
     const notes = [
-      was.image !== is.image && (was.image ? is.image ? 'Has a different image.' : 'Has an image.' : 'Has no image.'),
+      was.image !== is.image && (was.image ? `Has ${is.image ? 'a different' : 'its own'} ${kindOf(was.image) ?? 'image'}.` : `Has no ${kindOf(is.image) ?? 'image'}.`),
       was.to !== is.to && `Recipients: ${was.to || 'none'}.`,
       others.length && `Also differs on ${others.map(label).join(', ')}.`,
     ].filter(Boolean)
@@ -452,7 +457,9 @@ onWrite((text, rich) => edit(draft => {
 }, { key: 'write' }))
 const clicked = ({ target }) => {
   const button = target.closest('[data-pick]')
-  if (button) pick(button.dataset.pick)
+  if (!button) return
+  if (button.classList.contains('video')) togglePlay(button)
+  else pick(button.dataset.pick)
 }
 for (const area of [$('#post'), $('#write'), $('#profile-dialog')]) {
   area.addEventListener('input', typed)
@@ -493,46 +500,73 @@ $('#profile-dialog').onclose = () => update(data => { data.profile.welcomed = tr
 function pick(kind) {
   const file = $('#file')
   file.value = ''
-  file.onchange = () => useImage(file.files[0], kind)
+  file.accept = kind === 'avatar' ? 'image/*' : 'image/*,video/*'
+  file.onchange = () => useMedia(file.files[0], kind)
   file.click()
 }
 
-async function useImage(file, kind) {
-  try {
-    const image = await shrink(file, kind === 'avatar' ? 128 : 1080)
-    if (kind === 'avatar') update(data => { data.profile.avatar = image })
-    else set('image', addBlob(image))
-  } catch (error) {
-    toast(error.name === 'QuotaExceededError' ? FULL : 'That file could not be read as an image')
+async function useMedia(file, kind) {
+  if (!file) return
+  if (kind === 'avatar') {
+    try {
+      const small = await shrink(file, 128)
+      update(data => { data.profile.avatar = small.toDataURL('image/jpeg', .8) })
+    } catch (error) { toast(error.name === 'QuotaExceededError' ? FULL : 'That file could not be read as an image') }
+    return
   }
+  // A large video takes a moment, and by then another draft may be open.
+  const id = selected, platform = view
+  const taken = await takeMedia(file)
+  if (!taken) return
+  play('pop')
+  update(data => {
+    const draft = data.drafts.find(d => d.id === id)
+    if (!draft) return
+    setField(draft, isBlank(draft) ? MAIN : platform, 'image', taken.id)
+    draft.updated = Date.now()
+  })
 }
 
-// An image can also be pasted, or dropped on the post.
-const imageIn = transfer => about(view).image && [...transfer.files].find(file => file.type.startsWith('image/'))
+// An image or video can also be pasted, or dropped on the post.
+const mediaFrom = transfer => about(view).image && mediaIn(transfer)[0]
 const pasted = event => {
-  const file = imageIn(event.clipboardData)
+  const file = mediaFrom(event.clipboardData)
   // Copied rich text can carry a picture of itself, so text wins.
   if (!file || event.clipboardData.getData('text/plain')) return
   event.preventDefault()
-  useImage(file, 'image')
+  useMedia(file, 'image')
 }
 for (const area of [$('#post'), $('#write')]) area.addEventListener('paste', pasted, true)
 $('main').ondragover = event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault() }
 $('main').ondrop = event => {
   if (!event.dataTransfer.types.includes('Files')) return
   event.preventDefault()
-  const file = side === 'drafts' && selected && imageIn(event.dataTransfer)
-  if (file) useImage(file, 'image')
+  const file = side === 'drafts' && selected && mediaFrom(event.dataTransfer)
+  if (file) useMedia(file, 'image')
 }
 
 const shown = () => content(current(load()), view)
-$('#image').onclick = () => {
-  if (!shown().image) return pick('image')
-  const back = undoNext()
-  set('image', '')
-  play('remove')
-  toast('Image removed', back)
+$('#image').onclick = ({ currentTarget }) => {
+  const id = shown().image, kind = kindOf(id)
+  if (!kind) return pick('image')
+  openMenu(currentTarget, [
+    ...mediaActions(id, heading(current(load()))),
+    { label: 'Replace', icon: 'i-image', run: () => pick('image') },
+    null,
+    { label: `Remove ${kind}`, icon: 'i-trash', danger: true, run: () => {
+      const back = undoNext()
+      set('image', '')
+      play('remove')
+      toast(kind === 'video' ? 'Video removed' : 'Image removed', back)
+    } },
+  ], kind)
 }
+const downloads = (draft, shown) => [
+  { label: 'Everything as a zip', icon: 'i-folder', run: () => downloadAll(draft, heading(draft)) },
+  { label: 'Text', icon: 'i-text', run: () => downloadText(shown, heading(draft)) },
+  ...mediaActions(shown.image, heading(draft)).slice(0, 1).map(item => ({ ...item, label: kindOf(shown.image) === 'video' ? 'Video' : 'Image', icon: 'i-image' })),
+]
+$('#download').onclick = ({ currentTarget }) => openMenu(currentTarget, downloads(current(load()), shown()), 'Download')
 $('#copy').onclick = async () => {
   const draft = current(load())
   // Emails and documents can take the formatting. Social posts are plain text.
@@ -597,6 +631,7 @@ $('#list').oncontextmenu = event => {
     { label: 'Rename', icon: 'i-edit', run: () => rename(draft.id) },
     { label: 'Move to folder', icon: 'i-folder', items: folderChoices(draft) },
     { label: 'Duplicate', icon: 'i-copy', run: () => duplicate(draft.id) },
+    { label: 'Download', icon: 'i-download', items: downloads(draft, content(draft)) },
     { label: 'Copy text', icon: 'i-text', run: async () => { if (await copy(draft.text, 'Text copied', htmlOf(draft))) play('copy') } },
     null,
     { label: 'Delete', icon: 'i-trash', danger: true, run: () => removeDraft(draft.id) },
@@ -654,8 +689,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook)
 addEventListener('storage', applyLook)
 applyLook()
 
-addEventListener('drafta-change', render)
-addEventListener('storage', render)
+for (const type of ['drafta-change', 'storage']) addEventListener(type, () => { render(); stopHidden() })
 addEventListener('hashchange', followLink)
 addEventListener('error', ({ error }) => { if (error?.name === 'QuotaExceededError') toast(FULL) })
 
@@ -663,6 +697,7 @@ addEventListener('error', ({ error }) => { if (error?.name === 'QuotaExceededErr
 if (load().profile.handle?.startsWith('@')) update(data => { data.profile.handle = data.profile.handle.slice(1) })
 
 render()
+ready.then(render) // The text needn't wait for images.
 followLink()
 registerTools()
 

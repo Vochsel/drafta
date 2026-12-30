@@ -3,7 +3,7 @@
 // draft: {
 //   id, updated, name?,      only for the user, not part of the post
 //   folder?,      a folder is only a name, and exists while a draft is in it
-//   text, title, to, image,      the main version, which the Draft tab shows. image is an id, see getBlob()
+//   text, title, to, image,      the main version, which the Draft tab shows. image is an id, see files.js
 //   rich?,        the main text with its formatting, see rich.js
 //   platform?,    what the draft was started for, if anything
 //   variants: { [platform]: { field: change } },      only what differs from the main version, see content()
@@ -12,10 +12,12 @@
 // }
 // Its mainFirst is set once suggestions work that way. Before, they named the platform the main version was for.
 
-import { merge, isRewrite } from './text.js'
+import { merge, isRewrite, newId } from './text.js'
+import { openFiles } from './files.js'
 import { record } from './history.js'
 
 const KEY = 'drafta'
+const BLOB = 'drafta-image-' // See files.js, which moves these out.
 const length = text => text.length
 
 // A platform with several post types lists each one here, under the same group.
@@ -82,7 +84,6 @@ export function update(change, { key, quiet } = {}) {
   data.folded = data.folded.filter(name => folders(data).includes(name))
   save(data)
   cached = data
-  dropUnusedBlobs(data)
   if (before) remember(before, pieces, key)
   dispatchEvent(new Event('drafta-change'))
   return result
@@ -111,45 +112,22 @@ function remember(before, after, key) {
     for (const { list, id, [side]: text } of changed) {
       data[list] = data[list].filter(item => item.id !== id)
       if (!text) continue
-      const item = JSON.parse(text)
-      data[list].push(item)
-      blobsIn(item).forEach(bringBack)
+      data[list].push(JSON.parse(text))
     }
   }, { quiet: true })
   record({ undo: put('was'), redo: put('is'), key: key && `${changed.map(c => c.id)} ${key}` })
 }
 
-// Each image or other file has its own storage key, as a data URL, so that typing does not rewrite them all.
-// Drafts, variations, versions and skills refer to it by id, and can share it.
-const BLOB = 'drafta-image-'
-export const getBlob = id => id ? localStorage.getItem(BLOB + id) : null
-const blobIds = () => Object.keys(localStorage).filter(key => key.startsWith(BLOB)).map(key => key.slice(BLOB.length))
-
-// Files that are no longer used, in case that is undone.
-const dropped = new Map()
-export function bringBack(id) {
-  if (dropped.has(id) && !getBlob(id)) localStorage.setItem(BLOB + id, dropped.get(id))
-}
-
-export function addBlob(url) {
-  const id = blobIds().find(known => getBlob(known) === url) ?? newId()
-  localStorage.setItem(BLOB + id, url)
-  return id
-}
-
-const blobsIn = item => (item.files
+const filesIn = item => (item.files
   ? item.files.map(file => file.data)
   : [item, ...item.versions].flatMap(({ image, variants }) => [image, ...Object.values(variants).map(variant => variant.image?.value)])
 ).filter(Boolean)
 
-function dropUnusedBlobs(data) {
-  const used = new Set([...data.drafts, ...data.skills].flatMap(blobsIn))
-  // The board keeps its pictures here too, see board.js.
-  const board = localStorage.getItem('drafta-board') ?? ''
-  for (const id of blobIds()) if (!used.has(id) && !board.includes(`"${id}"`)) {
-    dropped.set(id, getBlob(id))
-    localStorage.removeItem(BLOB + id)
-  }
+// Every file that something still refers to. The board has its own, see board.js.
+function usedFiles() {
+  const { items = [] } = JSON.parse(localStorage.getItem('drafta-board')) ?? {}
+  const data = load()
+  return new Set([...[...data.drafts, ...data.skills].flatMap(filesIn), ...items.map(item => item.image)])
 }
 
 // Images were once saved among the drafts. Those are removed first, as there may be no room for both.
@@ -175,7 +153,7 @@ function moveImages(data, before) {
 export const folders = data =>
   [...new Set(data.drafts.map(d => d.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
 
-export function newId() { return crypto.getRandomValues(new Uint32Array(1))[0].toString(36) }
+export { newId }
 
 // What a platform shows. A variation follows the main version except for its own changes:
 // { value } replaces a field, and { base, text } is an edit of base, reapplied to the main text as that changes.
@@ -321,3 +299,6 @@ function countX(text) {
   }
   return total
 }
+
+// Resolves once files can be shown. Everything else works without them.
+export const ready = openFiles(usedFiles).catch(error => console.warn(error))

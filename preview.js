@@ -1,6 +1,7 @@
 // Draws the previews in platforms.css.
-import { PLATFORMS, getBlob } from './store.js'
+import { PLATFORMS } from './store.js'
 import { $, el, fill } from './dom.js'
+import { drawMedia } from './media.js'
 
 export const PROFILE = ['name', 'handle', 'headline']
 const pickProfile = profile => Object.fromEntries(PROFILE.map(field => [field, profile[field]]))
@@ -13,7 +14,7 @@ export function renderAvatars(parent, profile) {
 }
 
 // Draws a draft as it looks on its platform. The post is the one being edited, or a card on the board.
-export function drawPost(post, shown, profile) {
+export function drawPost(post, shown, profile, hint = 'Add image or video') {
   const { title } = PLATFORMS[shown.platform]
   if (post.dataset.platform !== shown.platform) {
     post.dataset.platform = shown.platform
@@ -32,15 +33,7 @@ export function drawPost(post, shown, profile) {
     post.style.setProperty('--user', user.offsetWidth + 5 + 'px')
   }
   renderAvatars(post, profile)
-}
-
-export function drawMedia(parent, id, hint) {
-  const image = getBlob(id)
-  for (const media of parent.querySelectorAll('.media')) {
-    media.classList.toggle('empty', !image)
-    if (!image) media.replaceChildren(hint)
-    else if (media.firstChild?.src !== image) media.replaceChildren(el('img', { src: image, alt: '' }))
-  }
+  for (const media of post.querySelectorAll('.media')) drawMedia(media, shown.image, hint)
 }
 
 const highlight = text => text.split(/(https?:\/\/\S+|(?<![\p{L}\p{N}_&/])[#@][\p{L}\p{N}_]+)/u)

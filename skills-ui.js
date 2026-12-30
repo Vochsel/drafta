@@ -1,5 +1,6 @@
 // The skills side of the page: a list, and an editor made of plain fields.
-import { load, update, newId, addBlob } from './store.js'
+import { load, update, newId } from './store.js'
+import { addFile, download } from './files.js'
 import { LIMITS, nameOf, problems, filePath, skillFile, createSkill, findSkill, zipSkill } from './skills.js'
 import { $, el, icon, fill, toast, copy } from './dom.js'
 import { undoNext } from './history.js'
@@ -183,11 +184,11 @@ async function addFiles(files) {
     if (file.size > BIGGEST) { toast(`${file.name} is over 1 MB, which is too big to keep in the browser`); continue }
     const kept = { id: newId(), note: '' }
     const text = await readText(file)
-    const data = text == null && await readData(file)
+    if (text == null) {
+      try { kept.data = await addFile(file) } catch { toast(`${file.name} could not be saved`); continue }
+    } else kept.text = text
     update(all => {
       const skill = all.skills.find(s => s.id === id)
-      if (text == null) kept.data = addBlob(data)
-      else kept.text = text
       skill.files.push({ ...kept, path: filePath(skill, file.name) })
       skill.updated = Date.now()
     })
@@ -201,13 +202,6 @@ async function readText(file) {
     return text.includes('\0') ? null : text
   } catch { return null }
 }
-const readData = file => new Promise((resolve, reject) => {
-  const reader = new FileReader()
-  reader.onload = () => resolve(reader.result)
-  reader.onerror = () => reject(reader.error)
-  reader.readAsDataURL(file)
-})
-
 $('#skill').ondragover = event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault() }
 $('#skill').ondrop = event => {
   if (!event.dataTransfer.files.length) return
@@ -221,11 +215,7 @@ const copySkill = skill => {
   const files = skill.files.filter(f => !f.data).map(f => `<file path="${f.path}">\n${f.text}\n</file>`)
   copy([`Follow this skill when you write for me.\n\n<skill>\n${skillFile(skill)}</skill>`, ...files].join('\n\n'), 'Copied. Paste it into your AI.')
 }
-const downloadSkill = skill => {
-  const link = el('a', { href: URL.createObjectURL(zipSkill(skill)), download: nameOf(skill) + '.zip' })
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000)
-}
+const downloadSkill = async skill => download(await zipSkill(skill), nameOf(skill) + '.zip')
 const deleteSkill = ({ id }) => {
   const back = undoNext()
   update(data => { data.skills = data.skills.filter(s => s.id !== id) })

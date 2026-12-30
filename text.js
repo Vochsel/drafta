@@ -75,3 +75,5 @@ export function merge(base, theirs, mine) {
   }
   return out + a.slice(done).join('')
 }
+
+export function newId() { return crypto.getRandomValues(new Uint32Array(1))[0].toString(36) }

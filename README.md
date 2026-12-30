@@ -2,9 +2,15 @@
 
 Draft posts for X, LinkedIn, Facebook, Instagram (post, story, reel) and YouTube, and emails for Gmail and Outlook. You write in a plain editor or inside a copy of the real thing, and work on drafts with your own AI.
 
-It is a static site with no build step, no login and no server. Drafts are kept in your browser's localStorage, so clearing site data deletes them. That holds about 5 MB, so images are scaled down before saving. You can paste an image into a post or drop it on the page.
+It is a static site with no build step, no login and no server. Drafts are kept in your browser's localStorage, so clearing site data deletes them. Images and videos are kept in the same browser's IndexedDB, which has far more room.
 
 Click the title above a draft to name it. The name is only for you and never goes into the post. Without one, the list shows the first line.
+
+## Images and videos
+
+Add an image or video with the button under a draft, or paste or drop one on the page. A video plays when you click it. Large images are scaled down, and videos stay as they are. A platform can have its own image or video, like it can have its own words.
+
+"Download" gives you the text, the image or video, or everything as a zip: the text, each platform's own version of it, and all images and videos. The button for the image can also copy it. Browsers don't allow copying a video.
 
 ## Formatting
 

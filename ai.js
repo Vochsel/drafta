@@ -1,5 +1,7 @@
 // The two ways an AI reaches Drafta: links it writes, and WebMCP tools it calls.
-import { load, createDraft, suggestEdit, content, variations, about, MAIN, PLATFORMS, getBlob } from './store.js'
+import { load, createDraft, suggestEdit, content, variations, about, MAIN, PLATFORMS } from './store.js'
+import { fileOf, dataUrl } from './files.js'
+import { kindOf } from './media.js'
 import { nameOf, problems, skillFile, createSkill, findSkill } from './skills.js'
 
 const site = () => new URL('.', location.href).href
@@ -57,8 +59,9 @@ const shown = {
   length: { type: 'number', description: 'Length of text as the platform counts it' },
   limit: { type: 'number', description: 'Longest text the platform allows' },
   hasImage: { type: 'boolean' },
+  hasVideo: { type: 'boolean' },
 }
-const always = ['text', 'length', 'hasImage']
+const always = ['text', 'length', 'hasImage', 'hasVideo']
 const draftShape = object({
   id: string('Draft id'),
   name: string('What the user calls this draft. It is not part of the post.'),
@@ -66,7 +69,7 @@ const draftShape = object({
   platform: { ...platform, description: 'What the draft was started for, if anything in particular' },
   variations: {
     type: 'array',
-    description: 'Platforms where this draft has its own wording or image. Every other platform uses the main version above.',
+    description: 'Platforms where this draft has its own wording, image or video. Every other platform uses the main version above.',
     items: object(shown, ['platform', ...always]),
   },
 }, ['id', ...always, 'variations'])
@@ -75,7 +78,7 @@ function describe(draft) {
   const describeAs = (platform, shownAs = platform) => {
     const { title, to, text, image } = content(draft, shownAs)
     const { count, limit } = about(platform ?? MAIN)
-    return { platform, title: title || undefined, to: to || undefined, text, length: count(text), limit, hasImage: !!image }
+    return { platform, title: title || undefined, to: to || undefined, text, length: count(text), limit, hasImage: kindOf(image) === 'image', hasVideo: kindOf(image) === 'video' }
   }
   return JSON.parse(JSON.stringify({ id: draft.id, name: draft.name?.trim() || undefined, ...describeAs(draft.platform, MAIN), variations: variations(draft).map(p => describeAs(p)) }))
 }
@@ -91,14 +94,14 @@ const describeSkill = skill => ({
   id: skill.id, name: nameOf(skill), description: skill.description.trim(), files: skill.files.map(f => f.path),
 })
 
-function readSkill({ id, file }) {
+async function readSkill({ id, file }) {
   const skill = findSkill(id)
   if (!skill) throw new Error(`No skill with id "${id}" in this browser.`)
   const path = file?.replace(/^\.?\//, '') || 'SKILL.md'
   if (path === 'SKILL.md') return { path, content: skillFile(skill) }
   const found = skill.files.find(f => f.path === path)
   if (!found) throw new Error(`That skill has no file "${path}".`)
-  return { path, content: found.data ? getBlob(found.data) : found.text }
+  return { path, content: found.data ? await dataUrl(fileOf(found.data).blob) : found.text }
 }
 
 function saveSkill({ name, description, instructions, files = [] }) {

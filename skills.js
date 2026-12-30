@@ -6,7 +6,8 @@
 //   files: [{ id, path, note, text } or { id, path, note, data }],      data is the id of a stored data URL
 // }
 
-import { load, update, newId, getBlob } from './store.js'
+import { load, update, newId } from './store.js'
+import { fileOf, zip } from './files.js'
 
 export const LIMITS = { name: 64, description: 1024, compatibility: 500 }
 
@@ -85,52 +86,11 @@ export function createSkill({ title = '', description = '', body = '', files = [
 
 export const findSkill = id => load().skills.find(s => s.id === id)
 
-const bytesOf = file => file.data
-  ? Uint8Array.from(atob(getBlob(file.data)?.split(',')[1] ?? ''), c => c.charCodeAt(0))
-  : new TextEncoder().encode(file.text)
-
 // The skill's folder as a zip file.
 export function zipSkill(skill) {
   const name = nameOf(skill)
   return zip([
-    [`${name}/SKILL.md`, new TextEncoder().encode(skillFile(skill))],
-    ...skill.files.map(file => [`${name}/${file.path}`, bytesOf(file)]),
+    [`${name}/SKILL.md`, skillFile(skill)],
+    ...skill.files.map(file => [`${name}/${file.path}`, file.data ? fileOf(file.data)?.blob ?? '' : file.text]),
   ])
-}
-
-function crc32(bytes) {
-  let crc = ~0
-  for (const byte of bytes) {
-    crc ^= byte
-    for (let i = 0; i < 8; i++) crc = crc >>> 1 ^ (crc & 1 && 0xedb88320)
-  }
-  return ~crc >>> 0
-}
-
-// Stores the files without compressing them, which every zip tool can read.
-function zip(files) {
-  const numbers = list => {
-    const view = new DataView(new ArrayBuffer(list.reduce((sum, [size]) => sum + size, 0)))
-    let at = 0
-    for (const [size, value] of list) { size === 2 ? view.setUint16(at, value, true) : view.setUint32(at, value, true); at += size }
-    return new Uint8Array(view.buffer)
-  }
-  const now = new Date()
-  const time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1
-  const day = now.getFullYear() - 1980 << 9 | now.getMonth() + 1 << 5 | now.getDate()
-  const body = [], index = []
-  let offset = 0, indexSize = 0
-  for (const [path, bytes] of files) {
-    const name = new TextEncoder().encode(path)
-    // version, UTF-8 names, no compression, time, date, checksum, both sizes, name length, no extra field
-    const about = [[2, 20], [2, 0x800], [2, 0], [2, time], [2, day], [4, crc32(bytes)], [4, bytes.length], [4, bytes.length], [2, name.length], [2, 0]]
-    const head = numbers([[4, 0x04034b50], ...about])
-    const entry = numbers([[4, 0x02014b50], [2, 20], ...about, [2, 0], [2, 0], [2, 0], [4, 0], [4, offset]])
-    body.push(head, name, bytes)
-    index.push(entry, name)
-    offset += head.length + name.length + bytes.length
-    indexSize += entry.length + name.length
-  }
-  const end = numbers([[4, 0x06054b50], [2, 0], [2, 0], [2, files.length], [2, files.length], [4, indexSize], [4, offset], [2, 0]])
-  return new Blob([...body, ...index, end], { type: 'application/zip' })
 }

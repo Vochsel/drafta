@@ -8,8 +8,9 @@
 :is(#post, .post) .dim { color: var(--soft); white-space: nowrap; }
 :is(#post, .post) .top, :is(#post, .post) .actions, :is(#post, .post) .who, :is(#post, .post) .actions span { display: flex; align-items: center; }
 :is(#post, .post) .who { min-width: 0; }
+.media { position: relative; }
 :is(#post, .post) .media { display: block; width: 100%; padding: 0; border: 0; border-radius: 0; background: light-dark(#eceef0, #26292d); color: light-dark(#5c6167, #a5abb1); font: 500 14px/1 var(--system); }
-:is(#post, .post) .media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+:is(#post, .post) .media :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 /* A coloured copy of the text sits behind a see-through textarea, which also makes the box grow. */
 .grow { display: grid; position: relative; min-width: 0; }
@@ -24,7 +25,7 @@
 .x .who [data-field=handle] { color: var(--soft); margin-right: 4px; }
 .x .who svg { margin-left: auto; color: var(--soft); }
 :is(#post, .post).x .media { margin-top: 12px; border-radius: 16px; border: 1px solid light-dark(#cfd9de, #2f3336); overflow: hidden; }
-.x .media img { max-height: 510px; }
+.x .media :is(img, video) { max-height: 510px; }
 .x .actions { margin-top: 12px; justify-content: space-between; color: var(--soft); }
 .x .actions span { gap: 16px; }
 

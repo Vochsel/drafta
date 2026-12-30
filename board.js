@@ -6,12 +6,13 @@
 //   draft: draft, as      a draft's id and the platform it is shown as
 //   note: text, color, w
 //   sticker: name, w, turn
-//   image: image, w      see getBlob()
+//   image: image, w, ratio?      an image or video, see files.js
 //   ink: color, w, high?, points      a line, as [x, y, x, y, …] from x and y. high is a highlighter
 // }
-import { load, content, about, addBlob, getBlob, bringBack, variations, groupOf, MAIN, PLATFORMS, newId } from './store.js'
-import { $, el, icon, toast, shrink, FULL } from './dom.js'
-import { drawPost, drawMedia } from './preview.js'
+import { load, content, about, variations, groupOf, MAIN, PLATFORMS, newId } from './store.js'
+import { $, el, icon } from './dom.js'
+import { drawPost } from './preview.js'
+import { drawMedia, kindOf, togglePlay, isPlaying, takeMedia, mediaIn, mediaActions } from './media.js'
 import { record, undo, redo, canUndo, canRedo } from './history.js'
 import { openMenu, menuPlace } from './menu.js'
 import { play, pop } from './juice.js'
@@ -48,7 +49,6 @@ function commit(key) {
   }
   stored = after
   const put = text => () => {
-    for (const item of JSON.parse(text)?.items ?? []) if (item.image) bringBack(item.image)
     if (text) localStorage.setItem(KEY, text)
     else localStorage.removeItem(KEY)
     dispatchEvent(new Event('drafta-change'))
@@ -87,7 +87,7 @@ export function renderBoard() {
     node.style.zIndex = items.indexOf(item) + 1
     // A preview has to be on the page before it can be drawn.
     const shown = item.kind === 'draft' && content(known.get(item.draft), item.as)
-    const look = JSON.stringify([item, shown, shown && [known.get(item.draft).name, profile]])
+    const look = JSON.stringify([item, shown, kindOf(item.image ?? shown.image), shown && [known.get(item.draft).name, profile]])
     if (node.look !== look) { paint(node, item, shown, known.get(item.draft), profile); node.look = look }
   }
   $('#board-empty').hidden = there.size > 0
@@ -113,7 +113,7 @@ function make(item) {
     text.onblur = () => stopEditing(item.id)
     node.append(el('div', { className: 'paper' }, el('div', { className: 'mirror' }), text))
   }
-  if (item.kind === 'image') node.append(el('img', { alt: '', draggable: false }))
+  if (item.kind === 'image') node.append(el('div', { className: 'media' }))
   if (item.kind === 'sticker' || item.kind === 'ink') {
     const svg = document.createElementNS(SVG, 'svg')
     svg.setAttribute('aria-hidden', 'true')
@@ -135,12 +135,12 @@ function paint(node, item, shown, draft, profile) {
       face.className = 'face plain'
       delete face.dataset.platform
       face.replaceChildren(...shown.title ? [el('strong', {}, shown.title)] : [], el('p', {}, shown.text || (shown.title ? '' : 'Empty draft')),
-        ...getBlob(shown.image) ? [el('img', { src: getBlob(shown.image), alt: '' })] : [])
+        el('div', { className: 'media' }))
+      drawMedia(face.lastChild, shown.image, '')
     } else {
       face.classList.remove('plain')
       face.classList.add('post')
-      drawPost(face, shown, profile)
-      drawMedia(face, shown.image, 'No image yet')
+      drawPost(face, shown, profile, 'No image yet')
     }
   }
   if (item.kind === 'note') {
@@ -156,9 +156,10 @@ function paint(node, item, shown, draft, profile) {
     node.firstChild.innerHTML = `<use href="#s-${item.name}"/>`
   }
   if (item.kind === 'image') {
-    node.setAttribute('aria-label', 'Picture')
+    node.setAttribute('aria-label', kindOf(item.image) === 'video' ? 'Video' : 'Image')
     node.style.width = item.w + 'px'
-    node.firstChild.src = getBlob(item.image) ?? ''
+    if (item.ratio) node.firstChild.style.aspectRatio = item.ratio
+    drawMedia(node.firstChild, item.image, '')
   }
   if (item.kind === 'ink') {
     const path = line(item.points)
@@ -321,18 +322,13 @@ export function placeDraft(id, at) {
   add({ kind: 'draft', draft: id, as: draft.platform ?? variations(draft)[0] ?? MAIN }, at)
 }
 
-async function addImage(file, at) {
-  try {
-    const image = await shrink(file, 720)
-    const id = addBlob(image)
-    play('pop')
-    // Its height has to be known to find it a place.
-    const { width, height } = await createImageBitmap(file)
-    const w = Math.round(Math.min(320, width)), free = at ?? freeSpot(w, w * height / width)
-    add({ kind: 'image', image: id, w }, at ?? { x: free.x + w / 2, y: free.y })
-  } catch (error) {
-    toast(error.name === 'QuotaExceededError' ? FULL : 'That file could not be read as an image')
-  }
+async function addMedia(file, at) {
+  const taken = await takeMedia(file)
+  if (!taken) return
+  play('pop')
+  const w = Math.round(Math.min(320, taken.width)), h = w * taken.height / taken.width
+  const free = at ?? freeSpot(w, h)
+  add({ kind: 'image', image: taken.id, w, ratio: +(taken.width / taken.height).toFixed(4) }, at ?? { x: free.x + w / 2, y: free.y + h / 2 })
 }
 
 // Sticks an item to the draft or picture that its middle is on, or takes it off. Items stick once: x and y must be on the board.
@@ -400,7 +396,8 @@ function renderBar() {
   const item = !dragging && tool === 'move' && !editing && find(chosen)
   bar.hidden = !item
   if (!item) return
-  const drawn = JSON.stringify([item.id, item.as, item.color])
+  const video = nodes.get(item.id)?.querySelector('.media.video'), on = !!video && isPlaying(video)
+  const drawn = JSON.stringify([item.id, item.as, item.color, !!video, on])
   if (drawn !== drawnBar || !bar.children.length) {
     drawnBar = drawn
     const change = (field, value) => { find(item.id)[field] = value; commit() }
@@ -415,6 +412,8 @@ function renderBar() {
           return button
         })(),
       ] : [],
+      ...video ? [action(on ? 'Pause' : 'Play', on ? 'i-pause' : 'i-play', () => togglePlay(nodes.get(item.id).querySelector('.media.video')), item.kind === 'image')] : [],
+      ...item.kind === 'image' ? mediaActions(item.image).map(({ label, icon, run }) => action(label, icon, run)) : [],
       ...item.kind === 'note' ? [action('Edit', 'i-edit', () => edit(item.id)), ...paints(PAPERS, item.color, name => change('color', name))] : [],
       ...item.kind === 'ink' ? paints(item.high ? HIGH : PENS, item.color, name => change('color', name)) : [],
       action('Remove from the board', 'i-trash', () => remove(item.id)))
@@ -449,6 +448,7 @@ function stopEditing(id) {
   } else renderBar()
 }
 
+addEventListener('drafta-play', renderBar)
 surface.addEventListener('focusin', ({ target }) => { if (target.matches('.item')) choose(target.dataset.id) })
 board.addEventListener('contextmenu', event => {
   const item = find(event.target.closest('.item')?.dataset.id)
@@ -461,6 +461,7 @@ board.addEventListener('contextmenu', event => {
       { label: 'Open', icon: 'i-doc', run: () => open(item.draft, item.as) },
       { label: 'Show as', icon: 'i-image', items: looks(item) },
     ] : [],
+    ...mediaActions(item.image ?? (item.kind === 'draft' ? content(load().drafts.find(d => d.id === item.draft), item.as).image : null)),
     ...item.kind === 'note' ? [{ label: 'Edit', icon: 'i-edit', run: () => edit(item.id) }] : [],
     { label: 'Bring to front', icon: 'i-upload', run: () => { raise(find(item.id)); commit() } },
     { label: 'Send to back', icon: 'i-download', run: () => { items = [find(item.id), ...items.filter(i => i.id !== item.id)]; commit() } },
@@ -493,7 +494,7 @@ $('#tools-board').onclick = ({ target, detail }) => {
   use(name === tool ? 'move' : name)
 }
 $('#board-file').onchange = ({ target }) => {
-  for (const file of target.files) addImage(file)
+  for (const file of target.files) addMedia(file)
   target.value = ''
 }
 $('#stickers').onclick = ({ target, detail }) => {
@@ -627,6 +628,7 @@ function drag(event, id) {
       tap = { id, time: Date.now() }
       if (item.kind === 'note' && (again || was === id)) edit(id)
       else if (again && item.kind === 'draft') open(item.draft, item.as)
+      else if (again && kindOf(item.image) === 'video') togglePlay(node.firstChild)
     },
     cancel() {
       node.classList.remove('dragging')
@@ -762,11 +764,11 @@ addEventListener('keydown', event => {
   else if (event.key === 'Enter' && event.target.matches('.item')) {
     if (item.kind === 'note') edit(item.id)
     else if (item.kind === 'draft') open(item.draft, item.as)
+    else if (kindOf(item.image) === 'video') togglePlay(nodes.get(item.id).firstChild)
   } else return
   event.preventDefault()
 })
 
-const picture = transfer => [...transfer.files].filter(file => file.type.startsWith('image/'))
 board.ondragover = event => {
   if (![DRAGGED, 'Files'].some(type => event.dataTransfer.types.includes(type))) return
   event.preventDefault()
@@ -777,11 +779,11 @@ board.ondrop = event => {
   event.stopPropagation()
   const at = toBoard(event.clientX, event.clientY), id = event.dataTransfer.getData(DRAGGED)
   if (id) placeDraft(id, at)
-  picture(event.dataTransfer).forEach((file, i) => addImage(file, { x: at.x + i * 40, y: at.y + i * 40 }))
+  mediaIn(event.dataTransfer).forEach((file, i) => addMedia(file, { x: at.x + i * 40, y: at.y + i * 40 }))
 }
 addEventListener('paste', event => {
   if (board.hidden || event.target.closest?.('input, textarea, dialog')) return
-  picture(event.clipboardData).forEach(file => addImage(file))
+  mediaIn(event.clipboardData).forEach(file => addMedia(file))
 })
 
 // Drafts that were deleted before this visit can't come back.

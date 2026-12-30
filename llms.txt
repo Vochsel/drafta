@@ -31,7 +31,7 @@ URL-encode every value: space is `%20`, a line break is `%0A`, `&` is `%26`, `#`
 
 A draft has one main version, in plain text, and every platform shows it unless it has a variation: its own wording, title or image. To adapt one draft to several platforms, give one link per platform, each with the draft's `id`. Keep the main wording where it already works, because later edits to the main version carry over to the parts a variation did not change.
 
-Give the user the finished link as a clickable Markdown link. For several drafts, platforms or alternatives, give one link each. Opening a link never publishes or sends anything. Links cannot carry images: the user adds those in Drafta. You cannot read drafts by fetching the site: ask the user to press "Copy for AI" and paste the result.
+Give the user the finished link as a clickable Markdown link. For several drafts, platforms or alternatives, give one link each. Opening a link never publishes or sends anything. Links cannot carry images or videos: the user adds those in Drafta. You cannot read drafts by fetching the site: ask the user to press "Copy for AI" and paste the result.
 
 ### In a browser
 

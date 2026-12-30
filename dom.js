@@ -50,16 +50,4 @@ export const copy = async (text, message, html) => {
   catch { toast('The browser blocked copying') }
 }
 
-export const FULL = 'Not saved: browser storage is full. Remove an image or an old draft.'
-
-// localStorage holds about 5 MB, so images are scaled down before saving.
-export async function shrink(file, size) {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, size / Math.min(bitmap.width, bitmap.height))
-  const canvas = el('canvas', { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) })
-  const context = canvas.getContext('2d')
-  context.fillStyle = '#fff'
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  return canvas.toDataURL('image/jpeg', 0.8)
-}
+export const FULL = 'Not saved: browser storage is full. Delete an old draft or version.'
