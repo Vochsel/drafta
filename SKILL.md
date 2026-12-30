@@ -36,10 +36,14 @@ When the user pastes a draft from Drafta, it comes with an `id`. Use the address
 
 The user sees the changes beside the original and decides whether to use them. Send `note` without `text` to give feedback only.
 
+## The same draft on several platforms
+
+A draft has one main version, and every platform shows it unless it has a variation: its own wording, title or image. To adapt a draft, give one link per platform, each with the draft's `id` and that `platform`. Keep the main wording where it already works, because later edits to the main version carry over to the parts a variation did not change.
+
 ## Rules
 
 - URL-encode every value: space `%20`, line break `%0A`, `&` `%26`, `#` `%23`, `+` `%2B`, `%` `%25`. If you can run code, use `encodeURIComponent`.
-- Give each link as a clickable Markdown link, one per draft or alternative.
+- Give each link as a clickable Markdown link, one per draft, platform or alternative.
 - Links cannot carry images. The user adds those in Drafta.
 - You cannot read drafts by fetching the site. Ask the user to press "Copy for AI" and paste the result.
 - If you are operating the user's browser and the page offers the WebMCP tools `list_drafts`, `create_draft` and `suggest_edit`, use those instead of links.

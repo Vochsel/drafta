@@ -17,6 +17,8 @@ body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: 280px
 button, input, textarea { font: inherit; color: inherit; }
 button { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
 button:hover { border-color: var(--dim); }
+button.strong { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 500; }
+button.strong:hover { opacity: .85; }
 button.quiet { background: none; border-color: transparent; color: var(--dim); }
 :focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
 a { color: var(--link); }
@@ -29,7 +31,9 @@ h1 { font-size: 18px; margin: 0; }
 #list button:hover { background: var(--panel); }
 #list button[aria-current] { background: var(--panel); border-color: var(--line); }
 #list strong { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#list small { color: var(--dim); }
+#list small { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--dim); }
+#list small span { display: flex; }
+#list small .icon { width: 13px; height: 13px; }
 
 .avatar { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: light-dark(#cfd6dc, #48505a) center / cover; color: light-dark(#444, #ddd); font: 600 16px/1 system-ui, sans-serif; }
 #profile { position: sticky; bottom: 0; margin-top: auto; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; }
@@ -47,31 +51,74 @@ dialog input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); bo
 dialog input::placeholder { color: var(--dim); }
 dialog .photo { display: flex; align-items: center; gap: 8px; }
 dialog .photo .avatar { width: 72px; height: 72px; font-size: 28px; margin-right: 8px; }
-#profile-done { background: var(--ink); border-color: var(--ink); color: var(--bg); padding: 10px; font-weight: 500; }
+#profile-done { padding: 10px; }
 
-main { padding: 40px 20px; min-width: 0; }
+main { padding: 28px 20px 80px; min-width: 0; }
 #editor { max-width: 720px; margin: 0 auto; }
 #empty { text-align: center; color: var(--dim); margin-top: 20vh; }
-.bar { display: flex; flex-wrap: wrap; max-width: 600px; margin: 0 auto; align-items: center; gap: 12px; }
-.bar button + button { margin-left: 4px; }
-#platforms button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-#platforms { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-#platforms button { border-color: transparent; background: none; padding: 5px 10px; }
-#count { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; }
+.bar { display: flex; max-width: 600px; margin: 0 auto; align-items: center; justify-content: space-between; gap: 8px; }
+.bar div { display: flex; flex-wrap: wrap; gap: 8px; }
+.bar .icon { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#delete { padding: 8px; }
+#delete:hover { color: var(--bad); }
+
+.icon { width: 16px; height: 16px; flex: none; fill: currentColor; }
+.b-linkedin { color: light-dark(#0a66c2, #4a9eed); }
+.b-facebook { color: #0866ff; }
+.b-instagram { color: light-dark(#e1306c, #f0568a); }
+.b-youtube { color: #f00; }
+.b-gmail { color: #ea4335; }
+.b-outlook { color: light-dark(#0078d4, #3b9ff0); }
+
+#platforms { display: flex; justify-content: center; gap: 2px; }
+#platforms button { display: flex; align-items: center; gap: 7px; padding: 7px 11px; border-color: transparent; background: none; font-size: 14px; }
+#platforms button:hover, #platforms button[aria-pressed=true] { background: var(--panel); }
+#platforms button[aria-pressed=true] { border-color: var(--line); font-weight: 500; }
+#types { display: flex; width: fit-content; margin: 10px auto 0; padding: 3px; border-radius: 9px; background: light-dark(#e8e8e7, #262626); }
+#types button { padding: 3px 14px; border: 0; border-radius: 7px; background: none; font-size: 13px; }
+#types button[aria-pressed=true] { background: light-dark(#fff, #444); box-shadow: 0 1px 2px #0002; }
+.own::after { content: ''; display: inline-block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--link); vertical-align: 2px; }
+#types .own::after { margin-left: 6px; }
+
+#variation { display: flex; flex-wrap: wrap; gap: 2px 12px; max-width: 600px; margin: 18px auto -10px; font-size: 13px; color: var(--dim); }
+#variation button { padding: 0; border: 0; border-radius: 3px; background: none; color: var(--link); }
+#variation button:hover { text-decoration: underline; }
+#count { margin-left: auto; font-variant-numeric: tabular-nums; }
 #count.over { color: var(--bad); font-weight: 600; }
 
-.suggestion { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 16px auto 0; max-width: 600px; }
-.suggestion p { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.suggestion .note { font-weight: 500; }
-.suggestion .title { font-weight: 600; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 16px auto 0; max-width: 600px; }
+.card p { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card .note { font-weight: 500; }
+.card .title { font-weight: 600; }
+.card .for { color: var(--dim); font-size: 13px; }
+#versions h2 { max-width: 600px; margin: 28px auto -4px; font-size: 14px; }
+#versions .card { padding: 10px 16px; margin-top: 12px; }
+#versions summary { cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#versions summary small { margin-left: 10px; color: var(--dim); }
+#versions summary + div { padding: 10px 0 4px; }
 ins { background: var(--add); text-decoration: none; }
 del { background: var(--del); }
 
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; background: var(--ink); color: var(--bg); border-radius: 10px; padding: 10px 16px; }
 #toast button { background: none; border: 0; padding: 0; text-decoration: underline; }
 
+/* No room for the names, so the icons stand alone. */
+@media (max-width: 1060px) {
+  #platforms button { padding: 10px; position: relative; }
+  #platforms button span { position: absolute; left: 0; clip-path: inset(50%); }
+  #platforms .icon { width: 20px; height: 20px; }
+  #platforms .own::after { position: absolute; top: 4px; right: 4px; }
+}
 @media (max-width: 720px) {
+  .bar { align-items: start; }
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  aside { position: static; height: auto; max-height: 32vh; border-right: 0; border-bottom: 1px solid var(--line); }
+  aside { position: static; height: auto; padding: 10px 12px 8px; border-right: 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 10px; }
+  aside header { padding: 0 0 0 4px; }
+  #profile { position: static; margin: 0; padding: 0; border: 0; background: none; }
+  #profile .avatar { width: 34px; height: 34px; }
+  #profile-name, #profile small { display: none; }
+  #list { grid-row: 2; grid-column: 1 / -1; margin: 8px 0 0; max-height: 24vh; overflow-y: auto; }
+  #platforms { justify-content: space-between; gap: 0; }
+  #platforms button { padding: 9px; }
   main { padding: 20px 12px; }
 }

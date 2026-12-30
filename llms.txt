@@ -13,7 +13,7 @@ Base URL: https://drafta.vochsel.com/
 - `title`: the YouTube title or the email subject. Other platforms do not show it.
 - `to`: email recipients, for `gmail` and `outlook`.
 - `note`: optional feedback, or the reason for an edit, in a sentence or two.
-- `id`: only when editing. The user gives you a draft's id when they paste a draft from Drafta. The link then shows your version as a suggestion beside the original, and the user decides whether to use it. With `id` you may send `note` alone, to give feedback without a rewrite.
+- `id`: only when editing. The user gives you a draft's id when they paste a draft from Drafta. The link then shows your version as a suggestion beside the original, and the user decides whether to use it. `platform` then says which platform the wording is for: another one than the draft's main platform makes a variation there and leaves the main version alone. With `id` you may send `note` alone, to give feedback without a rewrite.
 
 | platform | What it is | Text limit |
 |---|---|---|
@@ -28,11 +28,13 @@ Base URL: https://drafta.vochsel.com/
 
 URL-encode every value: space is `%20`, a line break is `%0A`, `&` is `%26`, `#` is `%23`, `+` is `%2B`, `%` is `%25`. If the user pasted a draft from a different Drafta address, use that address.
 
-Give the user the finished link as a clickable Markdown link. For several drafts or alternatives, give one link each. Opening a link never publishes or sends anything. Links cannot carry images: the user adds those in Drafta. You cannot read drafts by fetching the site: ask the user to press "Copy for AI" and paste the result.
+A draft has one main version, and every platform shows it unless it has a variation: its own wording, title or image. To adapt one draft to several platforms, give one link per platform, each with the draft's `id`. Keep the main wording where it already works, because later edits to the main version carry over to the parts a variation did not change.
+
+Give the user the finished link as a clickable Markdown link. For several drafts, platforms or alternatives, give one link each. Opening a link never publishes or sends anything. Links cannot carry images: the user adds those in Drafta. You cannot read drafts by fetching the site: ask the user to press "Copy for AI" and paste the result.
 
 ### In a browser
 
-If you are operating the user's browser and it supports WebMCP, the open page offers the tools `list_drafts`, `create_draft` and `suggest_edit`. Use them instead of links.
+If you are operating the user's browser and it supports WebMCP, the open page offers the tools `list_drafts`, `create_draft` and `suggest_edit`. Use them instead of links. `suggest_edit` takes a `platform` too.
 
 ## Skills
 

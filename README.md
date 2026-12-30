@@ -4,6 +4,16 @@ Draft posts for X, LinkedIn, Facebook, Instagram (post, story, reel) and YouTube
 
 It is a static site with no build step, no login and no server. Drafts are kept in your browser's localStorage, so clearing site data deletes them. That holds about 5 MB, so images are scaled down before saving.
 
+## Variations and versions
+
+Every draft has a main version. The other platforms show the same thing until you change something there, and Drafta then keeps only that change. Later edits to the main version still reach a variation:
+
+- Words the variation didn't change follow the main version.
+- Where both changed the same words, the variation's wording stays.
+- A variation that kept less than half of the words counts as a rewrite, and its text stops following.
+
+"Save version" keeps a copy of the draft with all its variations. Open one to compare it with the draft as it is now, or to restore it. Restoring first saves what it replaces.
+
 ## Run it
 
     python3 -m http.server 8000
@@ -26,4 +36,4 @@ Each browser keeps its own drafts, so ones you wrote in Chrome don't show up in 
 
 The site is hosted on Vercel at https://drafta.vochsel.com. Any static host works, but `llms.txt` and `SKILL.md` name that address, so change it there if the site moves.
 
-The YouTube and Gmail previews use [Roboto](roboto-LICENSE.txt), under the SIL Open Font License.
+The YouTube and Gmail previews use [Roboto](roboto-LICENSE.txt), under the SIL Open Font License. The platform icons come from [Simple Icons](https://simpleicons.org) (CC0) and are trademarks of their owners.

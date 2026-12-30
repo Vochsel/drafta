@@ -1,5 +1,9 @@
-import { load, update, createDraft, PLATFORMS } from './store.js'
+import {
+  load, update, createDraft, content, setField, addImage, variations, differences, standsAlone, makeMain,
+  saveVersion, restoreVersion, sameAs, PLATFORMS, GROUPS, FIELDS, groupOf,
+} from './store.js'
 import { openLink, promptFor, registerTools } from './ai.js'
+import { diff } from './text.js'
 
 const $ = selector => document.querySelector(selector)
 const el = (tag, props, ...children) => {
@@ -8,27 +12,39 @@ const el = (tag, props, ...children) => {
   return node
 }
 
+const icon = name => {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.innerHTML = `<use href="#${name}"/>`
+  svg.classList.add('icon', name)
+  svg.setAttribute('aria-hidden', 'true')
+  return svg
+}
+
 const FULL = 'Not saved: browser storage is full. Remove an image or an old draft.'
 let selected = null
+let view = null // The platform being shown, which may not be the draft's main one.
+const openVersions = new Set()
+const label = platform => PLATFORMS[platform].label
 const current = data => data.drafts.find(d => d.id === selected)
 const PROFILE = ['name', 'handle', 'headline']
 const edit = change => update(data => {
   const draft = current(data)
-  change(draft)
+  change(draft, data)
   draft.updated = Date.now()
 })
 
 function render() {
-  const { drafts, profile } = load()
+  const { drafts, profile, images } = load()
   drafts.sort((a, b) => b.updated - a.updated)
-  if (!drafts.some(d => d.id === selected)) selected = drafts[0]?.id
+  if (!drafts.some(d => d.id === selected)) { selected = drafts[0]?.id; view = null }
   const draft = drafts.find(d => d.id === selected)
+  view ??= draft?.platform
 
   $('#list').replaceChildren(...drafts.map(d => {
     const waiting = d.suggestions.length
     const button = el('button', { onclick: () => select(d.id) },
       el('strong', {}, (d.title || d.text).trim().split('\n')[0] || 'Empty draft'),
-      el('small', {}, PLATFORMS[d.platform].label + (waiting ? ` · ${waiting} suggestion${waiting > 1 ? 's' : ''}` : '')))
+      el('small', {}, ...platformIcons(d), waiting ? `${waiting} suggestion${waiting > 1 ? 's' : ''}` : ''))
     if (d.id === selected) button.setAttribute('aria-current', 'true')
     return el('li', {}, button)
   }))
@@ -38,18 +54,96 @@ function render() {
   $('#editor').hidden = !draft
   $('#empty').hidden = !!draft
   if (!draft) return
-  renderPost(draft, profile)
+  const shown = content(draft, view)
+  renderPlatforms(draft)
+  renderPost(shown, images[shown.image], profile)
 
   $('#suggestions').replaceChildren(...draft.suggestions.map(s => {
-    const card = el('div', { className: 'suggestion' })
+    const card = el('div', { className: 'card' })
+    const platform = s.platform ?? draft.platform
+    const before = content(draft, platform)
+    if (platform !== view) card.append(el('p', { className: 'for' }, `For ${label(platform)}`))
     if (s.note) card.append(el('p', { className: 'note' }, s.note))
-    if (s.title) card.append(el('p', { className: 'title' }, ...diff(draft.title ?? '', s.title)))
-    if (s.text) card.append(el('p', {}, ...diff(draft.text, s.text)))
+    if (s.title) card.append(el('p', { className: 'title' }, ...marked(before.title, s.title)))
+    if (s.text) card.append(el('p', {}, ...marked(before.text, s.text)))
     const rewrite = s.title || s.text
     if (rewrite) card.append(el('button', { onclick: () => accept(s) }, 'Use this'))
     card.append(el('button', { className: 'quiet', onclick: () => dismiss(s) }, rewrite ? 'Dismiss' : 'Done'))
     return card
   }))
+
+  $('#versions').replaceChildren(...draft.versions.length ? [el('h2', {}, 'Versions')] : [],
+    ...draft.versions.toReversed().map(version => renderVersion(draft, version)))
+}
+
+// One icon for each platform the draft is adapted for, main one first.
+function platformIcons(draft) {
+  const platforms = [draft.platform, ...variations(draft)]
+  return [...new Set(platforms.map(groupOf))].map(group => el('span', { title: GROUPS[group].label }, icon('b-' + group)))
+}
+
+function renderPlatforms(draft) {
+  const own = variations(draft)
+  const mark = (button, pressed, platforms) => {
+    const changed = platforms.some(p => own.includes(p))
+    button.setAttribute('aria-pressed', pressed)
+    button.classList.toggle('own', changed)
+    button.title = changed ? `${button.textContent}: has its own changes` : button.textContent
+  }
+  const { platforms } = GROUPS[groupOf(view)]
+  for (const button of $('#platforms').children) mark(button, button.dataset.group === groupOf(view), GROUPS[button.dataset.group].platforms)
+  $('#types').hidden = platforms.length < 2
+  if ($('#types').children[0]?.dataset.platform !== platforms[0]) {
+    $('#types').replaceChildren(...platforms.map(platform => {
+      const button = el('button', {}, PLATFORMS[platform].type ?? '')
+      button.dataset.platform = platform
+      return button
+    }))
+  }
+  for (const button of $('#types').children) mark(button, button.dataset.platform === view, [button.dataset.platform])
+  const main = label(draft.platform)
+  const changed = differences(draft, view).map(field => field === 'title' ? PLATFORMS[view].title : field === 'to' ? 'recipients' : field)
+  const isMain = view === draft.platform
+  $('#status').textContent = isMain
+    ? own.length ? 'Main version. Changes here reach the others.' : 'Main version. Pick a platform to adapt it.'
+    : !changed.length ? `Same as ${main}. Changes here stay on ${label(view)}.`
+      : standsAlone(draft, view) ? `Rewritten, so ${main} edits don’t carry over.`
+        : `Own ${changed.join(' and ')}. The rest follows ${main}.`
+  $('#reset').hidden = isMain || !changed.length
+  $('#reset').title = `Drop these changes and follow ${main} again`
+  $('#make-main').hidden = isMain
+}
+
+function renderVersion(draft, version) {
+  const now = sameAs(draft, version)
+  const time = new Date(version.saved).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+  const body = el('div')
+  // Comparing takes a moment on long text, so it waits until the version is opened.
+  const compare = () => {
+    const was = content(version, view), is = content(draft, view)
+    const others = Object.keys(PLATFORMS).filter(p => p !== view && [draft, version].some(v => v.platform === p || variations(v).includes(p)) &&
+      FIELDS.some(field => content(version, p)[field] !== content(draft, p)[field]))
+    const notes = [
+      was.image !== is.image && (was.image ? is.image ? 'Has a different image.' : 'Has an image.' : 'Has no image.'),
+      was.to !== is.to && `Recipients: ${was.to || 'none'}.`,
+      others.length && `Also differs on ${others.map(label).join(', ')}.`,
+    ].filter(Boolean)
+    body.replaceChildren(
+      ...PLATFORMS[view].title && (was.title || is.title) ? [el('p', { className: 'title' }, ...marked(is.title, was.title))] : [],
+      el('p', {}, ...marked(is.text, was.text)),
+      ...notes.length ? [el('p', { className: 'for' }, notes.join(' '))] : [],
+      ...now ? [] : [el('button', { onclick: () => restoreTo(version) }, 'Restore')],
+      el('button', { className: 'quiet', onclick: () => removeVersion(version) }, 'Delete'))
+  }
+  const card = el('details', { className: 'card', open: openVersions.has(version.id) },
+    el('summary', {}, time, el('small', {}, now ? 'Current' : version.title || version.text)), body)
+  if (card.open) compare()
+  card.ontoggle = () => {
+    if (card.open === openVersions.has(version.id)) return
+    if (card.open) { openVersions.add(version.id); compare() }
+    else openVersions.delete(version.id)
+  }
+  return card
 }
 
 const pickProfile = profile => Object.fromEntries(PROFILE.map(field => [field, profile[field]]))
@@ -84,16 +178,15 @@ function openProfile(first) {
   $('#profile-dialog').showModal()
 }
 
-function renderPost(draft, profile) {
-  const { limit, count, image, title, titleLimit } = PLATFORMS[draft.platform]
+function renderPost(shown, image, profile) {
+  const { limit, count, image: takesImage, title, titleLimit } = PLATFORMS[shown.platform]
   const post = $('#post')
-  if (post.className !== draft.platform) {
-    post.className = draft.platform
-    post.replaceChildren($('#t-' + draft.platform).content.cloneNode(true))
+  if (post.className !== shown.platform) {
+    post.className = shown.platform
+    post.replaceChildren($('#t-' + shown.platform).content.cloneNode(true))
   }
-  for (const b of $('#platforms').children) b.setAttribute('aria-pressed', b.dataset.platform === draft.platform)
 
-  fill(post, { ...draft, ...pickProfile(profile) })
+  fill(post, { ...shown, ...pickProfile(profile) })
   for (const grow of post.querySelectorAll('.grow')) {
     const { value, dataset } = grow.querySelector('textarea')
     grow.querySelector('.mirror').replaceChildren(...(dataset.field === 'text' && !title ? highlight(value) : [value]), '\u200b')
@@ -104,17 +197,17 @@ function renderPost(draft, profile) {
   }
   renderAvatars(post, profile)
   for (const media of post.querySelectorAll('.media')) {
-    media.classList.toggle('empty', !draft.image)
-    if (!draft.image) media.replaceChildren('Add image')
-    else if (media.firstChild?.src !== draft.image) media.replaceChildren(el('img', { src: draft.image, alt: '' }))
+    media.classList.toggle('empty', !image)
+    if (!image) media.replaceChildren('Add image')
+    else if (media.firstChild?.src !== image) media.replaceChildren(el('img', { src: image, alt: '' }))
   }
   markCut()
 
-  $('#image').hidden = !image
-  $('#image').textContent = draft.image ? 'Remove image' : 'Add image'
+  $('#image').hidden = !takesImage
+  $('#image').textContent = image ? 'Remove image' : 'Add image'
 
-  const parts = [[count(draft.text), limit]]
-  if (titleLimit) parts.unshift([(draft.title ?? '').length, titleLimit])
+  const parts = [[count(shown.text), limit]]
+  if (titleLimit) parts.unshift([shown.title.length, titleLimit])
   $('#count').textContent = parts.map(([n, max]) => max ? `${n} / ${max}` : `${n}`).join('  ·  ')
   $('#count').className = parts.some(([n, max]) => n > max) ? 'over' : ''
 }
@@ -131,55 +224,66 @@ function markCut() {
 const highlight = text => text.split(/(https?:\/\/\S+|(?<![\p{L}\p{N}_&/])[#@][\p{L}\p{N}_]+)/u)
   .map((part, i) => i % 2 ? el('b', {}, part) : part)
 
-// Word-level diff, by longest common subsequence.
-function diff(before, after) {
-  const a = before.match(/\s+|\S+/g) ?? [], b = after.match(/\s+|\S+/g) ?? []
-  const common = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1))
-  for (let i = a.length - 1; i >= 0; i--)
-    for (let j = b.length - 1; j >= 0; j--)
-      common[i][j] = a[i] === b[j] ? common[i + 1][j + 1] + 1 : Math.max(common[i + 1][j], common[i][j + 1])
-  const out = []
-  let i = 0, j = 0
-  while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i] === b[j]) { out.push(a[i++]); j++ }
-    else if (j >= b.length || (i < a.length && common[i + 1][j] >= common[i][j + 1])) out.push(el('del', {}, a[i++]))
-    else out.push(el('ins', {}, b[j++]))
-  }
-  return out
-}
+const marked = (before, after) =>
+  diff(before, after).map(({ type, text }) => type === 'same' ? text : el(type, {}, text))
 
-function select(id) {
+function select(id, platform = null) {
   selected = id
+  view = platform
   render()
 }
 
 let toastTimer
-function toast(message, undo) {
+function toast(message, back) {
   // An open window covers the rest of the page, so the message goes inside it.
   ;($('dialog[open]') ?? document.body).append($('#toast'))
   const [text, button] = $('#toast').children
   text.textContent = message
-  button.hidden = !undo
-  button.onclick = () => { $('#toast').hidden = true; undo() }
+  button.hidden = !back
+  button.onclick = () => { $('#toast').hidden = true; back() }
   $('#toast').hidden = false
   clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => { $('#toast').hidden = true }, undo ? 8000 : 3000)
+  toastTimer = setTimeout(() => { $('#toast').hidden = true }, back ? 8000 : 3000)
 }
 
-// Puts one draft back exactly as it was, leaving other drafts alone.
-const restore = draft => () => {
-  update(data => { data.drafts = [...data.drafts.filter(d => d.id !== draft.id), draft] })
-  select(draft.id)
+// Remembers a draft as it is now. Calling the result puts it back, leaving other drafts alone.
+function undo() {
+  const { drafts, images } = load()
+  const draft = drafts.find(d => d.id === selected), platform = view
+  return () => {
+    update(data => {
+      data.images = { ...images, ...data.images }
+      data.drafts = [...data.drafts.filter(d => d.id !== draft.id), draft]
+    })
+    select(draft.id, platform)
+  }
 }
 
 function accept(suggestion) {
-  const before = current(load())
+  const back = undo()
   edit(draft => {
-    if (suggestion.title) draft.title = suggestion.title
-    if (suggestion.text) draft.text = suggestion.text
+    const platform = suggestion.platform ?? draft.platform
+    if (suggestion.title) setField(draft, platform, 'title', suggestion.title)
+    if (suggestion.text) setField(draft, platform, 'text', suggestion.text)
     draft.suggestions = draft.suggestions.filter(s => s.id !== suggestion.id)
+    view = platform
   })
-  toast('Draft updated', restore(before))
+  toast('Draft updated', back)
+}
+
+function restoreTo(version) {
+  const back = undo()
+  edit(draft => restoreVersion(draft, version.id))
+  toast('Version restored', back)
+}
+
+function removeVersion(version) {
+  const back = undo()
+  update(data => {
+    const draft = current(data)
+    draft.versions = draft.versions.filter(v => v.id !== version.id)
+  })
+  toast('Version deleted', back)
 }
 
 function dismiss(suggestion) {
@@ -195,16 +299,44 @@ const copy = async (text, message) => {
 }
 
 $('#new').onclick = () => {
-  selected = createDraft({ platform: current(load())?.platform }).id
+  selected = createDraft({ platform: view ?? undefined }).id
+  view = null
   render()
   $('#post [data-field=text]').focus()
 }
-$('#platforms').onclick = ({ target }) => {
-  if (target.dataset.platform) edit(draft => { draft.platform = target.dataset.platform })
+function show(platform) {
+  view = platform
+  const draft = current(load())
+  // Nothing written yet, so this only picks what the draft is for.
+  if (!Object.keys(draft.variants).length && FIELDS.every(field => !draft[field])) edit(d => { d.platform = platform })
+  else render()
 }
-$('#platforms').append(...Object.entries(PLATFORMS).map(([id, { label }]) => {
-  const button = el('button', {}, label)
-  button.dataset.platform = id
+$('#reset').onclick = () => {
+  const back = undo()
+  edit(draft => { delete draft.variants[view] })
+  toast(`${label(view)} follows ${label(current(load()).platform)} again`, back)
+}
+$('#make-main').onclick = () => {
+  const back = undo()
+  edit(draft => makeMain(draft, view))
+  toast(`${label(view)} is now the main version`, back)
+}
+$('#save-version').onclick = () => {
+  let saved
+  update(data => { saved = saveVersion(current(data)) })
+  toast(saved ? 'Version saved' : 'This version is already saved')
+}
+$('#platforms').onclick = ({ target }) => {
+  const group = target.closest('button')?.dataset.group
+  if (!group || group === groupOf(view)) return
+  // Opens the post type already in use, if there is one.
+  const { platforms } = GROUPS[group], draft = current(load())
+  show([draft.platform, ...variations(draft)].find(p => platforms.includes(p)) ?? platforms[0])
+}
+$('#types').onclick = ({ target }) => { if (target.dataset.platform) show(target.dataset.platform) }
+$('#platforms').append(...Object.entries(GROUPS).map(([group, { label }]) => {
+  const button = el('button', {}, icon('b-' + group), el('span', {}, label))
+  button.dataset.group = group
   return button
 }))
 
@@ -212,7 +344,7 @@ const typed = ({ target }) => {
   const field = target.dataset.field
   if (field === 'handle') target.value = target.value.replace(/^@/, '')
   if (PROFILE.includes(field)) update(data => { data.profile[field] = target.value })
-  else edit(draft => { draft[field] = target.value })
+  else edit(draft => setField(draft, view, field, target.value))
 }
 const clicked = ({ target }) => {
   const button = target.closest('[data-pick]')
@@ -236,7 +368,7 @@ function pick(kind) {
     try {
       const image = await shrink(file.files[0], kind === 'avatar' ? 128 : 1080)
       if (kind === 'avatar') update(data => { data.profile.avatar = image })
-      else edit(draft => { draft.image = image })
+      else edit((draft, data) => setField(draft, view, 'image', addImage(data, image)))
     } catch (error) {
       toast(error.name === 'QuotaExceededError' ? FULL : 'That file could not be read as an image')
     }
@@ -256,24 +388,25 @@ async function shrink(file, size) {
   return canvas.toDataURL('image/jpeg', 0.8)
 }
 
+const shown = () => content(current(load()), view)
 $('#image').onclick = () => {
-  const before = current(load())
-  if (!before.image) return pick('image')
-  edit(draft => { delete draft.image })
-  toast('Image removed', restore(before))
+  if (!shown().image) return pick('image')
+  const back = undo()
+  edit(draft => setField(draft, view, 'image', ''))
+  toast('Image removed', back)
 }
-$('#copy').onclick = () => copy(current(load()).text, 'Text copied')
-$('#copy-ai').onclick = () => copy(promptFor(current(load())), 'Copied. Paste it into your AI, then open the link it gives you.')
+$('#copy').onclick = () => copy(shown().text, 'Text copied')
+$('#copy-ai').onclick = () => copy(promptFor(current(load()), view), 'Copied. Paste it into your AI, then open the link it gives you.')
 $('#delete').onclick = () => {
-  const draft = current(load())
-  update(data => { data.drafts = data.drafts.filter(d => d.id !== draft.id) })
-  toast('Draft deleted', restore(draft))
+  const back = undo()
+  update(data => { data.drafts = data.drafts.filter(d => d.id !== selected) })
+  toast('Draft deleted', back)
 }
 
 function followLink() {
   try {
-    const draft = openLink()
-    if (draft) select(draft.id)
+    const link = openLink()
+    if (link) select(link.draft.id, link.platform)
   } catch (error) { toast(error.message) }
 }
 
