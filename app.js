@@ -1,10 +1,11 @@
 import {
   load, update, createDraft, content, setField, addBlob, getBlob, backup, folders, variations, differences, standsAlone, makeMain,
-  saveVersion, restoreVersion, sameAs, PLATFORMS, GROUPS, FIELDS, groupOf,
+  saveVersion, restoreVersion, sameAs, about, MAIN, PLATFORMS, GROUPS, FIELDS, groupOf,
 } from './store.js'
 import { openLink, promptFor, registerTools } from './ai.js'
 import { diff } from './text.js'
 import { $, el, icon, fill, toast, copy } from './dom.js'
+import { renderWrite, onWrite, focusWrite, htmlOf } from './write.js'
 import { renderSkills, newSkill } from './skills-ui.js'
 
 const DRAGGED = 'application/x-drafta'
@@ -12,9 +13,10 @@ const NEW = '/new'
 const FULL = 'Not saved: browser storage is full. Remove an image or an old draft.'
 let side = 'drafts' // Or skills.
 let selected = null
-let view = null // The platform being shown, which may not be the draft's main one.
+let view = null // The platform being shown, or MAIN.
+let leading = false // Whether a platform is being typed in while the main version was empty, so that it fills that.
 const openVersions = new Set()
-const label = platform => PLATFORMS[platform].label
+const label = platform => about(platform).label
 const current = data => data.drafts.find(d => d.id === selected)
 const PROFILE = ['name', 'handle', 'headline']
 const edit = change => update(data => {
@@ -35,7 +37,7 @@ function render() {
   const drafts = data.drafts.toSorted((a, b) => b.updated - a.updated)
   if (!drafts.some(d => d.id === selected)) { selected = drafts[0]?.id; view = null }
   const draft = drafts.find(d => d.id === selected)
-  view ??= draft?.platform
+  view ??= draft && isEmpty(draft) ? variations(draft)[0] ?? MAIN : MAIN
 
   renderList(data, drafts)
 
@@ -46,11 +48,21 @@ function render() {
   $('#draft-name').placeholder = firstLine(draft) || 'Name this draft'
   if ($('#draft-name').value !== (draft.name ?? '')) $('#draft-name').value = draft.name ?? ''
   renderPlatforms(draft)
-  renderPost(shown, getBlob(shown.image), profile)
+  const isMain = view === MAIN
+  $('#write').hidden = !isMain
+  $('#post').hidden = isMain
+  if (isMain) {
+    const title = $('#write [data-field=title]')
+    title.hidden = !shown.title && document.activeElement !== title
+    fill($('#write'), shown)
+    renderWrite(draft)
+  } else renderPost(shown, profile)
+  renderMedia($(isMain ? '#write' : '#post'), shown)
+  renderCount(shown)
 
   $('#suggestions').replaceChildren(...draft.suggestions.map(s => {
     const card = el('div', { className: 'card' })
-    const platform = s.platform ?? draft.platform
+    const platform = s.platform ?? MAIN
     const before = content(draft, platform)
     if (platform !== view) card.append(el('p', { className: 'for' }, `For ${label(platform)}`))
     if (s.note) card.append(el('p', { className: 'note' }, s.note))
@@ -67,16 +79,20 @@ function render() {
 }
 
 // The first line stands in for a name until the user gives one.
-const firstLine = draft => (draft.title || draft.text).trim().split('\n')[0].slice(0, 100)
+const firstLine = draft => {
+  const { title, text } = content(draft, isEmpty(draft) ? variations(draft)[0] : MAIN)
+  return (title || text).trim().split('\n')[0].slice(0, 100)
+}
+const isEmpty = draft => !draft.title && !draft.text
 const heading = draft => draft.name?.trim() || firstLine(draft)
-const usedPlatforms = draft => [draft.platform, ...variations(draft)]
+const usedPlatforms = draft => [...new Set([draft.platform, ...variations(draft)])].filter(Boolean)
 let drawnList
 
 function renderList(data, drafts) {
   const item = draft => {
     const waiting = draft.suggestions.length
     const name = heading(draft) || 'Empty draft'
-    const [main, ...others] = platformIcons(draft)
+    const [main = el('span', {}, icon('i-doc')), ...others] = platformIcons(draft)
     const button = el('button', { onclick: () => select(draft.id), draggable: true, title: name },
       main, el('strong', {}, name), el('small', {}, ...others))
     if (waiting) {
@@ -161,7 +177,7 @@ function openFolder(name) {
   input.select()
 }
 
-// One icon for each platform the draft is adapted for, main one first.
+// One icon for each platform the draft is adapted for, the one it was started for first.
 function platformIcons(draft) {
   return [...new Set(usedPlatforms(draft).map(groupOf))].map(group => el('span', { title: GROUPS[group].label }, icon('b-' + group)))
 }
@@ -174,8 +190,8 @@ function renderPlatforms(draft) {
     button.classList.toggle('own', changed)
     button.title = changed ? `${button.textContent}: has its own changes` : button.textContent
   }
-  const { platforms } = GROUPS[groupOf(view)]
-  for (const button of $('#platforms').children) mark(button, button.dataset.group === groupOf(view), GROUPS[button.dataset.group].platforms)
+  const platforms = GROUPS[groupOf(view)]?.platforms ?? []
+  for (const button of $('#platforms').children) mark(button, button.dataset.group === groupOf(view), GROUPS[button.dataset.group]?.platforms ?? [])
   $('#types').hidden = platforms.length < 2
   if ($('#types').children[0]?.dataset.platform !== platforms[0]) {
     $('#types').replaceChildren(...platforms.map(platform => {
@@ -185,17 +201,15 @@ function renderPlatforms(draft) {
     }))
   }
   for (const button of $('#types').children) mark(button, button.dataset.platform === view, [button.dataset.platform])
-  const main = label(draft.platform)
-  const changed = differences(draft, view).map(field => field === 'title' ? PLATFORMS[view].title : field === 'to' ? 'recipients' : field)
-  const isMain = view === draft.platform
-  $('#status').textContent = isMain
-    ? own.length ? 'Main version. Changes here reach the others.' : 'Main version. Pick a platform to adapt it.'
-    : !changed.length ? `Same as ${main}. Changes here stay on ${label(view)}.`
-      : standsAlone(draft, view) ? `Rewritten, so ${main} edits don’t carry over.`
-        : `Own ${changed.join(' and ')}. The rest follows ${main}.`
+  const isMain = view === MAIN
+  const changed = isMain ? [] : differences(draft, view).map(field => field === 'title' ? PLATFORMS[view].title : field === 'to' ? 'recipients' : field)
+  $('#status').textContent = isMain ? 'Every platform follows this text.'
+    : leading ? 'Also fills Draft, as that was empty.'
+      : !changed.length ? `Same as Draft. Changes here stay on ${label(view)}.`
+        : standsAlone(draft, view) ? 'Rewritten, so changes to Draft don’t carry over.'
+          : `Own ${changed.join(' and ')}. The rest follows Draft.`
   $('#reset').hidden = isMain || !changed.length
-  $('#reset').title = `Drop these changes and follow ${main} again`
-  $('#make-main').hidden = isMain
+  $('#make-main').hidden = isMain || !changed.length
 }
 
 function renderVersion(draft, version) {
@@ -205,7 +219,7 @@ function renderVersion(draft, version) {
   // Comparing takes a moment on long text, so it waits until the version is opened.
   const compare = () => {
     const was = content(version, view), is = content(draft, view)
-    const others = Object.keys(PLATFORMS).filter(p => p !== view && [draft, version].some(v => v.platform === p || variations(v).includes(p)) &&
+    const others = [MAIN, ...Object.keys(PLATFORMS)].filter(p => p !== view && [draft, version].some(v => p === MAIN || variations(v).includes(p)) &&
       FIELDS.some(field => content(version, p)[field] !== content(draft, p)[field]))
     const notes = [
       was.image !== is.image && (was.image ? is.image ? 'Has a different image.' : 'Has an image.' : 'Has no image.'),
@@ -213,7 +227,7 @@ function renderVersion(draft, version) {
       others.length && `Also differs on ${others.map(label).join(', ')}.`,
     ].filter(Boolean)
     body.replaceChildren(
-      ...PLATFORMS[view].title && (was.title || is.title) ? [el('p', { className: 'title' }, ...marked(is.title, was.title))] : [],
+      ...about(view).title && (was.title || is.title) ? [el('p', { className: 'title' }, ...marked(is.title, was.title))] : [],
       el('p', {}, ...marked(is.text, was.text)),
       ...notes.length ? [el('p', { className: 'for' }, notes.join(' '))] : [],
       ...now ? [] : [el('button', { onclick: () => restoreTo(version) }, 'Restore')],
@@ -254,8 +268,8 @@ function openProfile(first) {
   $('#profile-dialog').showModal()
 }
 
-function renderPost(shown, image, profile) {
-  const { limit, count, image: takesImage, title, titleLimit } = PLATFORMS[shown.platform]
+function renderPost(shown, profile) {
+  const { title } = PLATFORMS[shown.platform]
   const post = $('#post')
   if (post.className !== shown.platform) {
     post.className = shown.platform
@@ -272,15 +286,28 @@ function renderPost(shown, image, profile) {
     post.style.setProperty('--user', user.offsetWidth + 5 + 'px')
   }
   renderAvatars(post, profile)
-  for (const media of post.querySelectorAll('.media')) {
+}
+
+function renderMedia(parent, shown) {
+  const image = getBlob(shown.image)
+  for (const media of parent.querySelectorAll('.media')) {
     media.classList.toggle('empty', !image)
     if (!image) media.replaceChildren('Add image')
     else if (media.firstChild?.src !== image) media.replaceChildren(el('img', { src: image, alt: '' }))
   }
 
-  $('#image').hidden = !takesImage
+  $('#image').hidden = !about(shown.platform).image
   $('#image span').textContent = image ? 'Remove image' : 'Add image'
+}
 
+function renderCount(shown) {
+  const { limit, count, titleLimit } = about(shown.platform)
+  const words = shown.text.match(/\S+/g)?.length ?? 0
+  if (shown.platform === MAIN) {
+    $('#count').textContent = `${words} word${words === 1 ? '' : 's'}  ·  ${count(shown.text)} characters`
+    $('#count').className = ''
+    return
+  }
   const parts = [[count(shown.text), limit]]
   if (titleLimit) parts.unshift([shown.title.length, titleLimit])
   $('#count').textContent = parts.map(([n, max]) => max ? `${n} / ${max}` : `${n}`).join('  ·  ')
@@ -297,6 +324,7 @@ function select(id, platform = null) {
   side = 'drafts'
   selected = id
   view = platform
+  leading = false
   render()
   $('#list [aria-current]')?.scrollIntoView({ block: 'nearest' })
 }
@@ -313,7 +341,7 @@ function undo() {
 function accept(suggestion) {
   const back = undo()
   edit(draft => {
-    const platform = suggestion.platform ?? draft.platform
+    const platform = suggestion.platform ?? MAIN
     if (suggestion.title) setField(draft, platform, 'title', suggestion.title)
     if (suggestion.text) setField(draft, platform, 'text', suggestion.text)
     draft.suggestions = draft.suggestions.filter(s => s.id !== suggestion.id)
@@ -355,27 +383,29 @@ $('#first').onclick = () => newDraft()
 function newDraft() {
   // An empty draft that is still around does the job.
   const empty = load().drafts.find(d => isBlank(d) && !d.folder && !d.versions.length && !d.suggestions.length)
-  select(empty?.id ?? createDraft({ platform: view ?? undefined }).id)
-  $('#post [data-field=text]').focus()
+  select(empty?.id ?? createDraft().id)
+  focusWrite()
 }
 const isBlank = draft => !draft.name && !Object.keys(draft.variants).length && FIELDS.every(field => !draft[field])
 
 function show(platform) {
   view = platform
+  leading = false
   const draft = current(load())
-  // Nothing written yet, so this only picks what the draft is for.
-  if (isBlank(draft)) edit(d => { d.platform = platform })
+  // Nothing written yet, so this also picks what the draft is for.
+  if (isBlank(draft)) edit(d => { d.platform = platform === MAIN ? undefined : platform })
   else render()
 }
 $('#reset').onclick = () => {
   const back = undo()
   edit(draft => { delete draft.variants[view] })
-  toast(`${label(view)} follows ${label(current(load()).platform)} again`, back)
+  toast(`${label(view)} follows Draft again`, back)
 }
 $('#make-main').onclick = () => {
   const back = undo()
+  const from = label(view)
   edit(draft => makeMain(draft, view))
-  toast(`${label(view)} is now the main version`, back)
+  toast(`Draft now has the ${from} version`, back)
 }
 const saveNow = () => {
   let saved
@@ -391,28 +421,39 @@ addEventListener('keydown', event => {
 $('#platforms').onclick = ({ target }) => {
   const group = target.closest('button')?.dataset.group
   if (!group || group === groupOf(view)) return
+  if (group === MAIN) return show(MAIN)
   // Opens the post type already in use, if there is one.
   const { platforms } = GROUPS[group], draft = current(load())
   show(usedPlatforms(draft).find(p => platforms.includes(p)) ?? platforms[0])
 }
 $('#types').onclick = ({ target }) => { if (target.dataset.platform) show(target.dataset.platform) }
-$('#platforms').append(...Object.entries(GROUPS).map(([group, { label }]) => {
-  const button = el('button', {}, icon('b-' + group), el('span', {}, label))
+$('#platforms').append(...[[MAIN, about(MAIN)], ...Object.entries(GROUPS)].map(([group, { label }]) => {
+  const button = el('button', {}, icon(group === MAIN ? 'i-edit' : 'b-' + group), el('span', {}, label))
   button.dataset.group = group
   return button
 }))
 
 const typed = ({ target }) => {
   const field = target.dataset.field
+  if (!field) return
   if (field === 'handle') target.value = target.value.replace(/^@/, '')
   if (PROFILE.includes(field)) update(data => { data.profile[field] = target.value })
-  else edit(draft => setField(draft, view, field, target.value))
+  else set(field, target.value)
 }
+// Starting a new draft on a platform fills the main version too, so that the other platforms get it.
+function set(field, value) {
+  if (view !== MAIN && isBlank(current(load()))) leading = true
+  edit(draft => setField(draft, leading ? MAIN : view, field, value))
+}
+onWrite((text, rich) => edit(draft => {
+  setField(draft, MAIN, 'text', text)
+  if (rich) draft.rich = rich
+}))
 const clicked = ({ target }) => {
   const button = target.closest('[data-pick]')
   if (button) pick(button.dataset.pick)
 }
-for (const area of [$('#post'), $('#profile-dialog')]) {
+for (const area of [$('#post'), $('#write'), $('#profile-dialog')]) {
   area.addEventListener('input', typed)
   area.addEventListener('click', clicked)
 }
@@ -461,21 +502,22 @@ async function useImage(file, kind) {
   try {
     const image = await shrink(file, kind === 'avatar' ? 128 : 1080)
     if (kind === 'avatar') update(data => { data.profile.avatar = image })
-    else edit(draft => setField(draft, view, 'image', addBlob(image)))
+    else set('image', addBlob(image))
   } catch (error) {
     toast(error.name === 'QuotaExceededError' ? FULL : 'That file could not be read as an image')
   }
 }
 
 // An image can also be pasted, or dropped on the post.
-const imageIn = transfer => PLATFORMS[view].image && [...transfer.files].find(file => file.type.startsWith('image/'))
-$('#post').addEventListener('paste', event => {
+const imageIn = transfer => about(view).image && [...transfer.files].find(file => file.type.startsWith('image/'))
+const pasted = event => {
   const file = imageIn(event.clipboardData)
   // Copied rich text can carry a picture of itself, so text wins.
   if (!file || event.clipboardData.getData('text/plain')) return
   event.preventDefault()
   useImage(file, 'image')
-})
+}
+for (const area of [$('#post'), $('#write')]) area.addEventListener('paste', pasted, true)
 $('main').ondragover = event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault() }
 $('main').ondrop = event => {
   if (!event.dataTransfer.types.includes('Files')) return
@@ -500,10 +542,15 @@ const shown = () => content(current(load()), view)
 $('#image').onclick = () => {
   if (!shown().image) return pick('image')
   const back = undo()
-  edit(draft => setField(draft, view, 'image', ''))
+  set('image', '')
   toast('Image removed', back)
 }
-$('#copy').onclick = () => copy(shown().text, 'Text copied')
+$('#copy').onclick = () => {
+  const draft = current(load())
+  // Emails and documents can take the formatting. Social posts are plain text.
+  const formatted = view === MAIN || about(view).to && shown().text === draft.text
+  copy(shown().text, 'Text copied', formatted && htmlOf(draft))
+}
 $('#copy-ai').onclick = () => copy(promptFor(current(load()), view), 'Copied. Paste it into your AI, then open the link it gives you.')
 $('#delete').onclick = () => {
   const back = undo()

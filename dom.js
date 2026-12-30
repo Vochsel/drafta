@@ -37,7 +37,12 @@ export function toast(message, back) {
   toastTimer = setTimeout(() => { $('#toast').hidden = true }, back ? 8000 : 3000)
 }
 
-export const copy = async (text, message) => {
-  try { await navigator.clipboard.writeText(text); toast(message) }
+export const copy = async (text, message, html) => {
+  const part = (type, content) => ({ [type]: new Blob([content], { type }) })
+  try {
+    if (html) await navigator.clipboard.write([new ClipboardItem({ ...part('text/plain', text), ...part('text/html', html) })])
+    else await navigator.clipboard.writeText(text)
+    toast(message)
+  }
   catch { toast('The browser blocked copying') }
 }

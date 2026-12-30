@@ -175,7 +175,7 @@ button:has(> .line) { display: inline-flex; align-items: center; gap: 7px; }
 #delete:hover, #delete-skill:hover { color: var(--bad); }
 
 .icon { width: 16px; height: 16px; flex: none; fill: currentColor; }
-.line, .i-down, .i-edit { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.line, .i-down, .i-edit, .i-doc { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .b-linkedin { color: light-dark(#0a66c2, #4a9eed); }
 .b-facebook { color: #0866ff; }
 .b-instagram { color: light-dark(#e1306c, #f0568a); }
@@ -184,7 +184,7 @@ button:has(> .line) { display: inline-flex; align-items: center; gap: 7px; }
 .b-outlook { color: light-dark(#0078d4, #3b9ff0); }
 
 #platforms { display: flex; justify-content: space-between; gap: 2px; margin-bottom: 14px; padding: 5px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
-#platforms button { display: flex; flex: 1 0 auto; justify-content: center; align-items: center; gap: 7px; padding: 8px 10px; border-color: transparent; background: none; font-size: 14px; font-weight: 700; }
+#platforms button { display: flex; flex: 1 0 auto; justify-content: center; align-items: center; gap: 6px; padding: 8px 8px; border-color: transparent; background: none; font-size: 14px; font-weight: 700; }
 #platforms button:hover { background: var(--bg); }
 #platforms button[aria-pressed=true] { background: var(--tint); }
 #types, #sides { display: flex; width: fit-content; margin: 0 auto 14px; padding: 4px; border-radius: 14px; background: var(--panel); }
@@ -199,6 +199,29 @@ button:has(> .line) { display: inline-flex; align-items: center; gap: 7px; }
 #variation button:hover { text-decoration: underline; }
 #count { margin-left: auto; font-variant-numeric: tabular-nums; }
 .over#count, .over#skill-length { color: var(--bad); font-weight: 600; }
+
+/* The Draft tab. A line is a paragraph, so what shows is what the platforms get. */
+#write { margin: 20px 0 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); position: relative; }
+#tools { display: flex; gap: 2px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+#tools button { display: grid; place-items: center; width: 34px; height: 32px; padding: 0; border: 0; border-radius: 9px; background: none; color: var(--dim); }
+#tools button:hover { background: var(--bg); color: var(--ink); }
+#tools button[aria-pressed=true] { background: var(--tint); color: var(--ink); }
+#tools b { font-weight: 900; }
+#link-form { position: absolute; z-index: 2; top: 52px; left: 12px; right: 12px; max-width: 420px; margin-inline: auto; display: flex; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: 0 12px 40px #0003; }
+#link-form input { flex: 1; min-width: 0; padding: 6px 10px; border: 0; border-radius: 9px; background: var(--bg); }
+#write [data-field=title] { display: block; width: 100%; padding: 22px 28px 0; border: 0; background: none; font-size: 22px; font-weight: 800; outline: 0; }
+#text .tiptap { min-height: 280px; padding: 22px 28px 28px; outline: 0; font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
+#text .tiptap > * { margin: 0; }
+#text p { margin: 0; }
+#text h2 { font-size: 21px; font-weight: 900; line-height: 1.6; }
+#text :is(ul, ol) { padding-left: 26px; }
+#text li::marker { color: var(--dim); }
+#text blockquote { padding-left: 14px; border-left: 3px solid var(--brand); }
+#text a { cursor: text; }
+#text .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--dim); pointer-events: none; }
+#write .media { display: block; margin: 0 28px 28px; padding: 0; border: 0; border-radius: 14px; overflow: hidden; }
+#write .media.empty { display: none; }
+#write .media img { display: block; max-width: 100%; max-height: 420px; }
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin: 0 0 12px; }
 .card p { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -260,15 +283,25 @@ del { background: var(--del); }
   @keyframes blink { 0%, 96%, 100% { transform: none; } 98% { transform: scaleY(.1); } }
 }
 
-/* No room for the names, so the icons stand alone. */
-@media (max-width: 1120px) {
+/* No room for all the names, so only the open tab has one. */
+#work { container-type: inline-size; }
+@container (max-width: 740px) {
   #platforms { justify-content: space-around; }
   #platforms button { padding: 10px; position: relative; }
-  #platforms button span { position: absolute; left: 0; clip-path: inset(50%); }
+  #platforms button:not([aria-pressed=true]) span { position: absolute; left: 0; width: 1px; overflow: hidden; clip-path: inset(50%); }
   #platforms .icon { width: 20px; height: 20px; }
   #platforms .own::after { position: absolute; top: 4px; right: 4px; }
 }
+@container (max-width: 560px) {
+  #platforms { gap: 0; padding: 4px; }
+  #platforms button { flex: 1; min-width: 0; padding: 8px 0; }
+  #platforms button span { position: absolute; left: 0; width: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 @media (max-width: 720px) {
+  #tools { justify-content: space-between; padding: 6px; }
+  #text .tiptap { min-height: 220px; padding: 16px 16px 20px; }
+  #write [data-field=title] { padding: 16px 16px 0; }
+  #write .media { margin: 0 16px 16px; }
   #draft-name { font-size: 20px; }
   .rows li > div { flex-wrap: wrap; }
   .rows li > div input { flex: 1; min-width: 0; }
@@ -284,7 +317,5 @@ del { background: var(--del); }
   #profile-name, #profile small { display: none; }
   #sides { grid-row: 2; grid-column: 1 / -1; margin: 10px 0 0; }
   .side-list { grid-row: 3; grid-column: 1 / -1; margin: 8px 0 0; max-height: 24vh; overflow-y: auto; }
-  #platforms { gap: 0; padding: 4px; }
-  #platforms button { padding: 8px 4px; }
   main { padding: 18px 16px 48px; }
 }

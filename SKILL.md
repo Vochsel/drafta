@@ -11,7 +11,7 @@ Drafta keeps drafts in the user's own browser and shows each one as it will look
 
     https://drafta.vochsel.com/#draft?platform=x&text=Hello%20world
 
-- `platform`: one of the values below. Defaults to `x`.
+- `platform`: what it is for, one of the values below. Leave it out for a draft that is meant for several.
 - `text`: the post, caption, video description or email body, as plain text. Needed for a new draft.
 - `title`: the YouTube title or the email subject. Other platforms do not show it.
 - `to`: email recipients, for `gmail` and `outlook`.
@@ -35,7 +35,7 @@ When the user pastes a draft from Drafta, it comes with an `id`. Use the address
 
     https://drafta.vochsel.com/#draft?id=ID&platform=linkedin&text=REWRITE&note=WHY
 
-The user sees the changes beside the original and decides whether to use them. Send `note` without `text` to give feedback only.
+Leave out `platform` to rewrite the main version, or give one to change only what that platform shows. The user sees the changes beside the original and decides whether to use them. Send `note` without `text` to give feedback only.
 
 ## The same draft on several platforms
 

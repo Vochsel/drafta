@@ -1,5 +1,5 @@
 // The two ways an AI reaches Drafta: links it writes, and WebMCP tools it calls.
-import { load, createDraft, suggestEdit, content, variations, PLATFORMS, getBlob } from './store.js'
+import { load, createDraft, suggestEdit, content, variations, about, MAIN, PLATFORMS, getBlob } from './store.js'
 import { nameOf, problems, skillFile, createSkill, findSkill } from './skills.js'
 
 const site = () => new URL('.', location.href).href
@@ -14,27 +14,29 @@ export function openLink() {
   const { drafts } = load()
   if (drafts.some(d => d.id === link.id)) {
     const draft = suggestEdit(link)
-    return { draft, platform: link.platform ?? draft.platform }
+    return { draft, platform: link.platform ?? MAIN }
   }
   if (!link.text?.trim() && !link.title?.trim()) throw new Error('That link has no text.')
-  const same = drafts.find(d => d.platform === (link.platform ?? 'x') &&
+  const same = drafts.find(d => d.platform === link.platform &&
     ['text', 'title', 'to'].every(k => (d[k] ?? '') === (link[k] ?? '').trim()))
   const draft = same ?? createDraft(link)
-  return { draft, platform: draft.platform }
+  return { draft, platform: draft.platform ?? MAIN }
 }
 
 export function promptFor(draft, platform) {
-  const { label, limit, title, titleLimit } = PLATFORMS[platform]
+  const { label, limit, title: named, titleLimit } = about(platform)
   const shown = content(draft, platform)
+  const isMain = platform === MAIN
+  const title = isMain && !shown.title ? '' : named
   const limits = [limit && `The text limit is ${limit} characters.`, titleLimit && `The title limit is ${titleLimit}.`].filter(Boolean)
-  return `Review this ${label} draft and suggest a better version. ${limits.join(' ')}
+  return `Review this ${isMain ? '' : label + ' '}draft and suggest a better version. ${isMain ? 'Use plain text.' : limits.join(' ')}
 
 <draft>
 ${title ? `${title}: ${shown.title}\n\n` : ''}${shown.text}
 </draft>
 
 Give me the rewrite as a link I can click, with every value URL-encoded:
-${site()}#draft?id=${draft.id}&platform=${platform}${title ? `&title=NEW_${title.toUpperCase()}` : ''}&text=REWRITE&note=WHY_IN_ONE_LINE
+${site()}#draft?id=${draft.id}${isMain ? '' : `&platform=${platform}`}${title ? `&title=NEW_${title.toUpperCase()}` : ''}&text=REWRITE&note=WHY_IN_ONE_LINE
 
 More about these links: ${site()}llms.txt`
 }
@@ -56,25 +58,26 @@ const shown = {
   limit: { type: 'number', description: 'Longest text the platform allows' },
   hasImage: { type: 'boolean' },
 }
-const always = ['platform', 'text', 'length', 'hasImage']
+const always = ['text', 'length', 'hasImage']
 const draftShape = object({
   id: string('Draft id'),
   name: string('What the user calls this draft. It is not part of the post.'),
   ...shown,
+  platform: { ...platform, description: 'What the draft was started for, if anything in particular' },
   variations: {
     type: 'array',
     description: 'Platforms where this draft has its own wording or image. Every other platform uses the main version above.',
-    items: object(shown, always),
+    items: object(shown, ['platform', ...always]),
   },
 }, ['id', ...always, 'variations'])
 
 function describe(draft) {
-  const about = platform => {
-    const { title, to, text, image } = content(draft, platform)
-    const { count, limit } = PLATFORMS[platform]
+  const describeAs = (platform, shownAs = platform) => {
+    const { title, to, text, image } = content(draft, shownAs)
+    const { count, limit } = about(platform ?? MAIN)
     return { platform, title: title || undefined, to: to || undefined, text, length: count(text), limit, hasImage: !!image }
   }
-  return JSON.parse(JSON.stringify({ id: draft.id, name: draft.name?.trim() || undefined, ...about(draft.platform), variations: variations(draft).map(about) }))
+  return JSON.parse(JSON.stringify({ id: draft.id, name: draft.name?.trim() || undefined, ...describeAs(draft.platform, MAIN), variations: variations(draft).map(p => describeAs(p)) }))
 }
 
 const skillShape = object({
@@ -125,12 +128,12 @@ const TOOLS = [
     title: 'Create draft',
     description: 'Save a new draft of a social post, video or email. It is only saved in Drafta, never published or sent. ' + FIRST,
     inputSchema: object({
-      platform,
+      platform: { ...platform, description: 'What it is for. Leave it out for a draft that is meant for several.' },
       text: string('Post text, caption, video description or email body. Plain text with line breaks.'),
       title,
       to: string('Email recipients, for gmail and outlook'),
       name: string('Optional short name to find the draft by. It is not part of the post.'),
-    }, ['platform', 'text']),
+    }, ['text']),
     outputSchema: draftShape,
     execute: input => {
       if (!input.text?.trim?.()) throw new Error('text is required.')
@@ -143,7 +146,7 @@ const TOOLS = [
     description: 'Suggest a rewrite of a draft, leave review feedback on it, or both. The user sees the changes and decides whether to use them, so the draft does not change yet. Call it several times to offer alternatives. ' + FIRST,
     inputSchema: object({
       id: string('Draft id from list_drafts'),
-      platform: { ...platform, description: 'The platform to rewrite it for. Another platform than the main one makes or changes a variation, and leaves the main version alone. Defaults to the main one.' },
+      platform: { ...platform, description: 'The platform to rewrite it for. That makes or changes a variation and leaves the main version alone. Leave it out to rewrite the main version, which every platform without a variation follows.' },
       text: string('The full rewritten text'),
       title: string('The rewritten YouTube title or email subject'),
       note: string('Feedback, or the reason for the rewrite, in a sentence or two'),

@@ -3,11 +3,14 @@
 // draft: {
 //   id, updated, name?,      only for the user, not part of the post
 //   folder?,      a folder is only a name, and exists while a draft is in it
-//   platform, text, title, to, image,      the main version. image is an id, see getBlob()
+//   text, title, to, image,      the main version, which the Draft tab shows. image is an id, see getBlob()
+//   rich?,        the main text with its formatting, see rich.js
+//   platform?,    what the draft was started for, if anything
 //   variants: { [platform]: { field: change } },      only what differs from the main version, see content()
-//   versions: [{ id, saved, platform, text, title, to, image, variants }],
-//   suggestions: [{ id, platform?, title?, text?, note? }],
+//   versions: [{ id, saved, platform, text, rich, title, to, image, variants }],
+//   suggestions: [{ id, platform?, title?, text?, note? }],      without a platform it is for the main version
 // }
+// Its mainFirst is set once suggestions work that way. Before, they named the platform the main version was for.
 
 import { merge, isRewrite } from './text.js'
 
@@ -28,6 +31,11 @@ export const PLATFORMS = {
   outlook: { label: 'Outlook', count: length, title: 'subject', to: true },
 }
 
+// The main version, which every platform follows. It is shown like a platform but isn't one.
+export const MAIN = 'draft'
+const main = { label: 'Draft', count: length, image: true, title: 'title' }
+export const about = platform => platform === MAIN ? main : PLATFORMS[platform]
+
 // { [group]: { label, platforms } }, in order. Most groups are a single platform.
 export const GROUPS = {}
 for (const [id, { label, group = id }] of Object.entries(PLATFORMS)) {
@@ -35,7 +43,7 @@ for (const [id, { label, group = id }] of Object.entries(PLATFORMS)) {
   GROUPS[group].platforms.push(id)
 }
 GROUPS.instagram.label = 'Instagram'
-export const groupOf = platform => PLATFORMS[platform].group ?? platform
+export const groupOf = platform => PLATFORMS[platform]?.group ?? platform
 
 export const FIELDS = ['text', 'title', 'to', 'image']
 const MERGED = ['text', 'title']
@@ -52,6 +60,10 @@ export function load() {
   for (const draft of data.drafts) {
     draft.variants ??= {}
     draft.versions ??= []
+  }
+  if (!data.mainFirst) {
+    for (const draft of data.drafts) for (const s of draft.suggestions) if (s.platform === draft.platform) delete s.platform
+    data.mainFirst = true
   }
   if (data.images || data.drafts.some(d => d.image?.startsWith('data:'))) moveImages(data, stored)
   else saved = stored
@@ -136,11 +148,11 @@ export function newId() { return crypto.getRandomValues(new Uint32Array(1))[0].t
 
 // What a platform shows. A variation follows the main version except for its own changes:
 // { value } replaces a field, and { base, text } is an edit of base, reapplied to the main text as that changes.
-export function content(draft, platform = draft.platform) {
+export function content(draft, platform = MAIN) {
   const shown = { platform }
   for (const field of FIELDS) {
     const main = draft[field] ?? ''
-    const own = platform === draft.platform ? undefined : draft.variants[platform]?.[field]
+    const own = platform === MAIN ? undefined : draft.variants[platform]?.[field]
     shown[field] = !own ? main : 'value' in own ? own.value : follow(own, main)
   }
   return shown
@@ -155,7 +167,11 @@ function follow(own, main) {
 }
 
 export function setField(draft, platform, field, value) {
-  if (platform === draft.platform) { draft[field] = value; return }
+  if (platform === MAIN) {
+    draft[field] = value
+    if (field === 'text') delete draft.rich
+    return
+  }
   const main = draft[field] ?? ''
   const { [field]: _, ...variant } = draft.variants[platform] ?? {}
   if (value !== main) variant[field] = MERGED.includes(field) ? { base: main, text: value } : { value }
@@ -172,7 +188,7 @@ export function differences(draft, platform) {
 }
 
 export const variations = draft =>
-  Object.keys(PLATFORMS).filter(platform => platform !== draft.platform && differences(draft, platform).length)
+  Object.keys(PLATFORMS).filter(platform => differences(draft, platform).length)
 
 // Whether a variation's text is so different that changes to the main text no longer reach it.
 export function standsAlone(draft, platform) {
@@ -180,11 +196,11 @@ export function standsAlone(draft, platform) {
   return !!own && isRewrite(own.base, own.text)
 }
 
-// Swaps which version the others follow. What each platform with a version of its own shows stays the same.
+// Puts what a platform shows in the main version. Other platforms with a version of their own keep showing the same.
 export function makeMain(draft, platform) {
-  const shown = [draft.platform, ...variations(draft)].map(p => content(draft, p))
-  const main = content(draft, platform)
-  Object.assign(draft, main, { variants: {} })
+  const shown = variations(draft).filter(p => p !== platform).map(p => content(draft, p))
+  const { platform: _, ...fields } = content(draft, platform)
+  Object.assign(draft, fields, { variants: {}, rich: undefined })
   for (const { platform: other, ...fields } of shown)
     for (const field of FIELDS) setField(draft, other, field, fields[field])
 }
@@ -193,6 +209,7 @@ export function makeMain(draft, platform) {
 function snapshot(draft) {
   const copy = { platform: draft.platform }
   for (const field of FIELDS) copy[field] = draft[field] ?? ''
+  copy.rich = draft.rich
   copy.variants = {}
   for (const platform of Object.keys(PLATFORMS)) {
     const variant = draft.variants[platform]
@@ -232,8 +249,8 @@ function checkPlatform(platform) {
   if (!Object.hasOwn(PLATFORMS, platform)) throw new Error(`platform must be one of: ${Object.keys(PLATFORMS).join(', ')}.`)
 }
 
-export function createDraft({ platform = 'x', ...values } = {}) {
-  checkPlatform(platform)
+export function createDraft({ platform, ...values } = {}) {
+  if (platform != null) checkPlatform(platform)
   const { note, ...fields } = given(values, ['text', 'title', 'to', 'note', 'name'])
   return update(data => {
     const draft = {
@@ -252,9 +269,9 @@ export function suggestEdit({ id, platform, ...values } = {}) {
   return update(data => {
     const draft = data.drafts.find(d => d.id === id)
     if (!draft) throw new Error(`No draft with id "${id}" in this browser.`)
-    suggestion.platform = platform ?? draft.platform
+    if (platform != null) suggestion.platform = platform
     const same = draft.suggestions.some(s => ['text', 'title', 'note'].every(k => s[k] === suggestion[k]) &&
-      (s.platform ?? draft.platform) === suggestion.platform)
+      s.platform === suggestion.platform)
     if (!same) draft.suggestions.push({ id: newId(), ...suggestion })
     return draft
   })
