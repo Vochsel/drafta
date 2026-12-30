@@ -1,0 +1,21 @@
+# Drafta
+
+Draft X and LinkedIn posts in a card that looks like the real thing, and work on them with your own AI.
+
+It is a static site with no build step, no login and no server. Drafts are kept in your browser's localStorage, so clearing site data deletes them.
+
+## Run it
+
+    python3 -m http.server 8000
+
+Then open http://localhost:8000.
+
+## Use it with AI
+
+**Links, with any AI.** Press "Copy for AI", paste into a chat, and open the link you get back. It shows up as a suggestion you can use or dismiss. An AI can also write a link that adds a new draft. [llms.txt](llms.txt) explains the format, and [SKILL.md](SKILL.md) is the same thing as an installable skill.
+
+**WebMCP, with an AI in your browser.** The page offers three tools: `list_drafts`, `create_draft` and `suggest_edit`. In Chrome, turn on `chrome://flags/#enable-webmcp-testing`. To have it work without the flag on a public address, register that address for Chrome's WebMCP origin trial and add the token to `index.html`.
+
+## Hosting
+
+Any static host works. `llms.txt` and `SKILL.md` name `https://vochsel.github.io/drafta/`; change that if the site lives elsewhere.

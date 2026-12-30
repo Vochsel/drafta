@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drafta</title>
+<meta name="description" content="Draft X and LinkedIn posts, and work on them with your own AI.">
+<link rel="alternate" type="text/plain" href="llms.txt" title="Instructions for AI assistants">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23222'/><path d='M9 22l2-6 9-9 4 4-9 9z' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside>
+  <header>
+    <h1>Drafta</h1>
+    <button id="new">New draft</button>
+  </header>
+  <ul id="list"></ul>
+</aside>
+
+<main>
+  <div id="editor" hidden>
+    <div class="bar">
+      <div id="platforms" role="group" aria-label="Platform">
+        <button data-platform="x">X</button>
+        <button data-platform="linkedin">LinkedIn</button>
+      </div>
+      <output id="count"></output>
+    </div>
+
+    <article id="post">
+      <div id="avatar" aria-hidden="true"></div>
+      <div class="who">
+        <input id="name" aria-label="Your name" placeholder="Your name" autocomplete="off">
+        <input id="handle" class="x-only" aria-label="Your X handle" placeholder="@handle" autocomplete="off">
+        <input id="headline" class="li-only" aria-label="Your LinkedIn headline" placeholder="Your headline" autocomplete="off">
+        <span class="li-only meta">Now · Public</span>
+      </div>
+      <div class="text">
+        <div id="mirror" aria-hidden="true"></div>
+        <textarea id="text" aria-label="Post text"></textarea>
+      </div>
+      <div class="actions x-only" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 4c5 0 9 3 9 7.500s-4 7.500-9 7.500l-4 2.500V18c-3-1-5-3.500-5-6.500C3 7 7 4 12 4z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M3 9l4-4 4 4M7 5v11a2 2 0 002 2h4M21 15l-4 4-4-4M17 19V8a2 2 0 00-2-2h-4"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.500A4.500 4.500 0 0112 7a4.500 4.500 0 018 2.500C20 15 12 20 12 20z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M5 20v-7M10 20V4M15 20v-10M20 20V8"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4.500L6 20z"/></svg>
+      </div>
+      <div class="actions li-only" aria-hidden="true">
+        <span><svg viewBox="0 0 24 24"><path d="M7 11l4-7c2 0 2.500 1.500 2 3l-.7 3H19a2 2 0 012 2.300l-1.200 6A2 2 0 0117.800 20H7zM7 11H3v9h4"/></svg>Like</span>
+        <span><svg viewBox="0 0 24 24"><path d="M4 5h16v11h-8l-4 4v-4H4z"/></svg>Comment</span>
+        <span><svg viewBox="0 0 24 24"><path d="M4 12V9a2 2 0 012-2h12l-3-3M20 12v3a2 2 0 01-2 2H6l3 3"/></svg>Repost</span>
+        <span><svg viewBox="0 0 24 24"><path d="M21 3L3 10l7 3 3 7z"/></svg>Send</span>
+      </div>
+    </article>
+
+    <div class="bar">
+      <div>
+        <button id="copy">Copy post</button>
+        <button id="copy-ai" title="Copies the draft with instructions. Paste it into any AI and open the link it gives you.">Copy for AI</button>
+      </div>
+      <button id="delete" class="quiet">Delete</button>
+    </div>
+
+    <section id="suggestions" aria-label="Suggestions"></section>
+  </div>
+
+  <p id="empty">No drafts yet. Start one, or ask your AI to: <a href="llms.txt">instructions for AI</a>.</p>
+</main>
+
+<div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
