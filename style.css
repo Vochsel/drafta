@@ -2,6 +2,17 @@
 @font-face { font-family: Nunito; src: url(nunito.woff2) format("woff2"); font-weight: 200 1000; font-display: swap; }
 :root {
   color-scheme: light dark;
+  --bad: light-dark(#c02648, #ff8fa3);
+  --add: light-dark(#d5f3e3, #174532);
+  --del: light-dark(#fde0e4, #51263a);
+  font: 500 15px/1.45 Nunito, ui-rounded, system-ui, sans-serif;
+}
+:root[data-mode=light] { color-scheme: light; }
+:root[data-mode=dark] { color-scheme: dark; }
+
+/* Palettes. Butter is the default. The others are a hue for the page (--h), one for the brand (--b)
+   and how colourful each is. Swatches use the same rules, so each shows its own palette. */
+:root, [data-palette] {
   --bg: light-dark(#f5f5fd, #171526);
   --panel: light-dark(#fff, #211e35);
   --desk: light-dark(#e8e9fa, #1c192e);
@@ -11,12 +22,28 @@
   --line: light-dark(#e1e0f0, #38334f);
   --link: light-dark(#4a4ed0, #abb0ff);
   --brand: #ffcf3f;
+  --fold: #eda712;
   --edge: light-dark(#dfa414, #b98a16);
   --tint: light-dark(#fff1bf, #40381f);
-  --bad: light-dark(#c02648, #ff8fa3);
-  --add: light-dark(#d5f3e3, #174532);
-  --del: light-dark(#fde0e4, #51263a);
-  font: 500 15px/1.45 Nunito, ui-rounded, system-ui, sans-serif;
+}
+[data-palette=mint] { --h: 165; --c: 1; --b: 165; --bl: .85; --bc: .13; }
+[data-palette=peach] { --h: 65; --c: 1.1; --b: 45; --bl: .81; --bc: .13; }
+[data-palette=berry] { --h: 350; --c: 1; --b: 355; --bl: .8; --bc: .12; }
+[data-palette=sky] { --h: 240; --c: 1; --b: 235; --bl: .82; --bc: .11; }
+[data-palette=slate] { --h: 260; --c: .25; --b: 260; --bl: .86; --bc: .025; }
+[data-palette]:not([data-palette=butter]) {
+  --bg: light-dark(oklch(.975 calc(.012 * var(--c)) var(--h)), oklch(.2 calc(.025 * var(--c)) var(--h)));
+  --panel: light-dark(#fff, oklch(.245 calc(.03 * var(--c)) var(--h)));
+  --desk: light-dark(oklch(.94 calc(.028 * var(--c)) var(--h)), oklch(.225 calc(.03 * var(--c)) var(--h)));
+  --dots: light-dark(oklch(.85 calc(.045 * var(--c)) var(--h)), oklch(.34 calc(.035 * var(--c)) var(--h)));
+  --ink: light-dark(oklch(.27 calc(.03 * var(--c)) var(--h)), oklch(.96 calc(.01 * var(--c)) var(--h)));
+  --dim: light-dark(oklch(.5 calc(.035 * var(--c)) var(--h)), oklch(.74 calc(.03 * var(--c)) var(--h)));
+  --line: light-dark(oklch(.91 calc(.02 * var(--c)) var(--h)), oklch(.34 calc(.035 * var(--c)) var(--h)));
+  --link: light-dark(oklch(.48 calc(var(--bc) + .02) var(--b)), oklch(.82 var(--bc) var(--b)));
+  --brand: oklch(var(--bl) var(--bc) var(--b));
+  --fold: oklch(calc(var(--bl) - .13) var(--bc) var(--b));
+  --edge: light-dark(oklch(calc(var(--bl) - .16) var(--bc) var(--b)), oklch(calc(var(--bl) - .24) var(--bc) var(--b)));
+  --tint: light-dark(oklch(.93 calc(var(--bc) * .45) var(--b)), oklch(.35 calc(var(--bc) * .4) var(--b)));
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -25,7 +52,7 @@ button, input, textarea { font: inherit; color: inherit; }
 button { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 7px 14px; cursor: pointer; }
 button:hover { border-color: var(--dim); }
 button.strong { background: var(--brand); border-color: var(--edge); color: #262238; font-weight: 800; box-shadow: 0 2px 0 var(--edge); }
-button.strong:hover { background: #ffd962; border-color: var(--edge); }
+button.strong:hover { background: color-mix(in oklab, var(--brand), #fff 20%); border-color: var(--edge); }
 button.strong:active { translate: 0 2px; box-shadow: none; }
 button:disabled { opacity: .45; cursor: default; }
 button.quiet { background: none; border-color: transparent; color: var(--dim); }
@@ -61,7 +88,25 @@ h1 .mascot { width: 32px; height: 32px; }
 .drop { border-radius: 8px; outline: 2px dashed var(--link); }
 
 .avatar { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: light-dark(#cfd6dc, #48505a) center / cover; color: light-dark(#444, #ddd); font: 600 16px/1 system-ui, sans-serif; }
-#profile { position: sticky; bottom: 0; margin-top: auto; border-color: transparent; background: var(--bg); box-shadow: 0 6px 0 10px var(--panel); display: flex; font-weight: 700; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; }
+#me { position: sticky; bottom: 0; margin-top: auto; display: flex; gap: 6px; background: var(--panel); box-shadow: 0 6px 0 10px var(--panel); }
+#colors { flex: none; display: grid; place-items: center; width: 46px; padding: 0; border-color: transparent; background: var(--bg); color: var(--dim); }
+#colors:hover { color: var(--ink); border-color: var(--line); }
+#colors .icon { width: 20px; height: 20px; }
+#look { position: fixed; inset: auto auto 74px 14px; width: 288px; margin: 0; padding: 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); color: var(--ink); box-shadow: 0 12px 40px #0003; }
+#look fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+#look legend { padding: 0; margin-bottom: 10px; font-weight: 800; }
+#look label { cursor: pointer; font-weight: 700; font-size: 13px; }
+#look input { position: absolute; opacity: 0; }
+.palettes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.palettes label { display: grid; justify-items: center; gap: 6px; padding: 10px 4px 7px; border-radius: 14px; }
+.palettes label:hover { background: var(--bg); }
+#look label:has(:checked) { background: var(--tint); }
+#look label:has(:focus-visible) { outline: 2px solid var(--link); }
+.swatch { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: linear-gradient(135deg, var(--brand) 50%, var(--desk) 50%); }
+#look .modes { margin-top: 18px; }
+.modes label { float: left; padding: 6px 13px; border-radius: 10px; color: var(--dim); }
+#look .modes label:has(:checked) { color: var(--ink); }
+#profile { flex: 1; min-width: 0; border-color: transparent; background: var(--bg); display: flex; font-weight: 700; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; }
 #profile .avatar { width: 28px; height: 28px; font-size: 13px; }
 #profile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #profile small { margin-left: auto; color: var(--dim); font-weight: 500; }
@@ -215,7 +260,10 @@ del { background: var(--del); }
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   aside { position: static; height: auto; padding: 10px 12px 8px; border-right: 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 10px; }
   aside header { position: static; margin: 0; padding: 0 0 0 4px; }
-  #profile { box-shadow: none; position: static; margin: 0; padding: 0; border: 0; background: none; }
+  #me { position: static; margin: 0; box-shadow: none; align-items: center; }
+  #colors { width: 38px; height: 38px; }
+  #look { inset: 64px 12px auto auto; }
+  #profile { padding: 0; border: 0; background: none; }
   #profile .avatar { width: 34px; height: 34px; }
   #profile-name, #profile small { display: none; }
   #sides { grid-row: 2; grid-column: 1 / -1; margin: 10px 0 0; }

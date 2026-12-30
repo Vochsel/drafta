@@ -28,6 +28,10 @@ A skill is something you want your AI to know every time, such as your tone of v
 - "Copy for AI" copies one, with its text files, to paste anywhere else.
 - "Download" gives you a zip of the folder, to install in any app that takes Agent Skills.
 
+## Colours
+
+The palette button beside your profile changes Drafta's colours and switches between light, dark and your system's setting. The previews follow light and dark, but always keep the platform's own colours.
+
 ## Run it
 
     python3 -m http.server 8000

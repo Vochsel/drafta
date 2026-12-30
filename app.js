@@ -509,6 +509,26 @@ function followLink() {
   } catch (error) { toast(error.message) }
 }
 
+// The page's head applies the saved colours first. This keeps the menu and the browser's own bar in step.
+function applyLook() {
+  const [palette, mode] = (localStorage.getItem('drafta-look') ?? 'butter auto').split(' ')
+  Object.assign(document.documentElement.dataset, { palette, mode })
+  const { elements } = $('#look')
+  elements.palette.value = palette
+  elements.mode.value = mode
+  const color = getComputedStyle($('aside')).backgroundColor
+  for (const meta of document.querySelectorAll('[name=theme-color]')) meta.content = color
+}
+
+$('#look').onchange = () => {
+  const { palette, mode } = $('#look').elements
+  localStorage.setItem('drafta-look', `${palette.value} ${mode.value}`)
+  applyLook()
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook)
+addEventListener('storage', applyLook)
+applyLook()
+
 addEventListener('drafta-change', render)
 addEventListener('storage', render)
 addEventListener('hashchange', followLink)
