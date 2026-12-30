@@ -15,7 +15,9 @@ import { drawPost } from './preview.js'
 import { drawMedia, kindOf, togglePlay, isPlaying, takeMedia, mediaIn, mediaActions } from './media.js'
 import { record, undo, redo, canUndo, canRedo } from './history.js'
 import { openMenu, menuPlace } from './menu.js'
-import { play, pop } from './juice.js'
+import { play, pop, enter } from './juice.js'
+import { sequence } from './sequence.js'
+import { line, tie, brush } from './strings.js'
 
 export const DRAGGED = 'application/x-drafta'
 const KEY = 'drafta-board'
@@ -87,9 +89,12 @@ export function renderBoard() {
     node.style.zIndex = items.indexOf(item) + 1
     // A preview has to be on the page before it can be drawn.
     const shown = item.kind === 'draft' && content(known.get(item.draft), item.as)
-    const look = JSON.stringify([item, shown, kindOf(item.image ?? shown.image), shown && [known.get(item.draft).name, profile]])
+    const steps = shown ? sequence(drafts, known.get(item.draft)) : []
+    node.step = steps.length > 1 ? steps.indexOf(known.get(item.draft)) + 1 : 0
+    const look = JSON.stringify([item, shown, node.step, kindOf(item.image ?? shown.image), shown && [known.get(item.draft).name, profile]])
     if (node.look !== look) { paint(node, item, shown, known.get(item.draft), profile); node.look = look }
   }
+  tieCards()
   $('#board-empty').hidden = there.size > 0
   $('#board-undo').disabled = !canUndo()
   $('#board-redo').disabled = !canRedo()
@@ -98,6 +103,23 @@ export function renderBoard() {
   renderBar()
 }
 
+// Joins the cards of each sequence, in order. Steps that aren't here are skipped.
+function tieCards() {
+  if (board.hidden) return
+  const { drafts } = load(), cards = new Map(), pairs = []
+  for (const item of items) if (item.kind === 'draft' && nodes.has(item.id) && !cards.has(item.draft)) cards.set(item.draft, item)
+  const done = new Set()
+  for (const { series } of drafts) {
+    if (!series || done.has(series)) continue
+    done.add(series)
+    const here = sequence(drafts, drafts.find(d => d.series === series)).map(d => cards.get(d.id)).filter(Boolean)
+    for (let i = 1; i < here.length; i++) pairs.push({ id: `${here[i - 1].id} ${here[i].id}`, a: boxOf(here[i - 1]), b: boxOf(here[i]) })
+  }
+  tie(pairs)
+}
+// Cards grow when their images arrive.
+const sizes = new ResizeObserver(() => tieCards())
+
 function make(item) {
   const node = el('div', { className: 'item ' + item.kind })
   node.dataset.id = item.id
@@ -105,7 +127,10 @@ function make(item) {
     node.tabIndex = 0
     node.setAttribute('role', 'group')
   }
-  if (item.kind === 'draft') node.append(el('div', { className: 'label' }), el('div', { className: 'face', inert: true }))
+  if (item.kind === 'draft') {
+    node.append(el('div', { className: 'label' }), el('div', { className: 'face', inert: true }))
+    sizes.observe(node)
+  }
   if (item.kind === 'note') {
     const text = el('textarea', { tabIndex: -1, rows: 1, placeholder: 'Write a note', maxLength: 2000 })
     text.setAttribute('aria-label', 'Note')
@@ -129,8 +154,8 @@ function paint(node, item, shown, draft, profile) {
   if (item.kind === 'draft') {
     const [label, face] = node.children
     const title = draft.name?.trim() || ''
-    label.textContent = title
-    node.setAttribute('aria-label', `Draft: ${title || shown.text.slice(0, 60) || 'empty'}`)
+    label.replaceChildren(...node.step ? [el('b', {}, node.step)] : [], title)
+    node.setAttribute('aria-label', `${node.step ? `Step ${node.step}` : 'Draft'}: ${title || shown.text.slice(0, 60) || 'empty'}`)
     if (item.as === MAIN) {
       face.className = 'face plain'
       delete face.dataset.platform
@@ -182,14 +207,6 @@ function put(node, item) {
   } else if (item.w && item.kind !== 'ink') node.style.width = item.w + 'px'
 }
 
-// A smooth line through the points.
-function line(p) {
-  if (p.length < 4) return `M${p[0]} ${p[1]}h0`
-  let path = `M${p[0]} ${p[1]}`
-  for (let i = 2; i < p.length - 2; i += 2) path += `Q${p[i]} ${p[i + 1]} ${(p[i] + p[i + 2]) / 2} ${(p[i + 1] + p[i + 3]) / 2}`
-  return path + `L${p.at(-2)} ${p.at(-1)}`
-}
-
 // ---- The view
 
 function look() {
@@ -230,22 +247,22 @@ function boxOf(item) {
 }
 const visible = () => items.filter(item => nodes.has(item.id))
 
-function fit() {
+function fit(shown = visible(), most = 1) {
   const { width, height } = board.getBoundingClientRect()
   view ??= { x: width / 2, y: height / 2, z: 1 }
-  const boxes = visible().map(boxOf)
+  const boxes = shown.map(boxOf)
   if (boxes.length) {
     const x = Math.min(...boxes.map(b => b.x)), y = Math.min(...boxes.map(b => b.y))
     const w = Math.max(...boxes.map(b => b.x + b.w)) - x, h = Math.max(...boxes.map(b => b.y + b.h)) - y
     const side = Math.min(56, width * .06), top = 64, bottom = 92
-    const z = Math.max(.1, Math.min(1, (width - side * 2) / w, (height - top - bottom) / h))
+    const z = Math.max(.1, Math.min(most, (width - side * 2) / w, (height - top - bottom) / h))
     view = { z, x: (width - w * z) / 2 - x * z, y: top + (height - top - bottom - h * z) / 2 - y * z }
   }
   look()
 }
 $('#zoom-in').onclick = () => zoom(view.z * 1.25)
 $('#zoom-out').onclick = () => zoom(view.z / 1.25)
-$('#zoom-fit').onclick = fit
+$('#zoom-fit').onclick = () => fit()
 $('#board-undo').onclick = () => { undo(); play('undo') }
 $('#board-redo').onclick = () => { redo(); play('pop') }
 
@@ -267,11 +284,16 @@ board.addEventListener('wheel', event => {
 
 // ---- Adding things
 
+function isFree(x, y, w, h, skip = []) {
+  const gap = 44
+  return !visible().filter(item => !skip.includes(item.id) && !item.on && item.kind !== 'ink').map(boxOf)
+    .some(b => x < b.x + b.w + gap && b.x < x + w + gap && y < b.y + b.h + gap && b.y < y + h + gap)
+}
+
 // The nearest free spot to the middle of what is on screen.
 function freeSpot(w, h, skip) {
-  const at = middle(), { x: mx, y: my } = toBoard(at.x, at.y), gap = 44
-  const taken = visible().filter(item => item.id !== skip && !item.on && item.kind !== 'ink').map(boxOf)
-  const free = (x, y) => !taken.some(b => x < b.x + b.w + gap && b.x < x + w + gap && y < b.y + b.h + gap && b.y < y + h + gap)
+  const at = middle(), { x: mx, y: my } = toBoard(at.x, at.y)
+  const free = (x, y) => isFree(x, y, w, h, skip)
   for (let far = 0; far < 6000; far += 40) {
     const spots = far ? Array.from({ length: 16 }, (_, i) => [Math.cos(i * Math.PI / 8), Math.sin(i * Math.PI / 8)]) : [[0, 0]]
     for (const [dx, dy] of spots) {
@@ -281,6 +303,13 @@ function freeSpot(w, h, skip) {
   }
   return { x: mx, y: my }
 }
+
+const inView = item => {
+  const b = boxOf(item), { width, height } = board.getBoundingClientRect()
+  const left = b.x * view.z + view.x, top = b.y * view.z + view.y
+  return left >= 0 && top >= 0 && left + b.w * view.z <= width && top + b.h * view.z <= height
+}
+const showAll = some => { if (!some.every(inView)) fit(some, view.z) }
 
 // Moves the view when an item isn't in it.
 function showItem(item) {
@@ -292,41 +321,101 @@ function showItem(item) {
   look()
 }
 
-function add(item, at) {
+// Puts a new item on the page, because its size is only known once it is drawn.
+function draw(item) {
   item = { id: newId(), x: 0, y: 0, ...item }
   items.push(item)
   const node = make(item)
-  // Its size is only known once it is drawn.
   nodes.set(item.id, node)
   surface.append(node)
   if (item.kind === 'draft') {
     const { drafts, profile } = load(), draft = drafts.find(d => d.id === item.draft)
     paint(node, item, content(draft, item.as), draft, profile)
   } else paint(node, item)
+  return item
+}
+
+function add(item, at) {
+  item = draw(item)
   const { w, h } = boxOf(item)
-  Object.assign(item, at ? { x: Math.round(at.x - w / 2), y: Math.round(at.y - h / 2) } : freeSpot(w, h, item.id))
+  Object.assign(item, at ? { x: Math.round(at.x - w / 2), y: Math.round(at.y - h / 2) } : freeSpot(w, h, [item.id]))
   if (at && item.kind === 'sticker') stick(item)
   chosen = item.id
   commit()
   showItem(item)
-  pop(node)
+  pop(nodes.get(item.id))
   return item
 }
 
+const card = draft => ({ kind: 'draft', draft: draft.id, as: draft.platform ?? variations(draft)[0] ?? MAIN })
+const cardOf = draft => items.find(item => item.kind === 'draft' && item.draft === draft.id)
+
+// Puts drafts in rows of four, every other row the other way so that the strings between them stay short.
+function addCards(drafts, at) {
+  const added = drafts.map(draft => draw(card(draft))), gap = 90, rows = []
+  for (let i = 0; i < added.length; i += 4) rows.push(added.slice(i, i + 4))
+  const sizes = new Map(added.map(item => [item, boxOf(item)]))
+  const wide = Math.max(...rows.map(row => row.reduce((sum, item) => sum + sizes.get(item).w + gap, -gap)))
+  const highs = rows.map(row => Math.max(...row.map(item => sizes.get(item).h)))
+  const high = highs.reduce((sum, h) => sum + h + gap, -gap)
+  // Dropped on a place, the first card is what goes there.
+  const corner = at ? { x: at.x - sizes.get(added[0]).w / 2, y: at.y - sizes.get(added[0]).h / 2 } : freeSpot(wide, high, added.map(item => item.id))
+  let y = corner.y
+  rows.forEach((row, i) => {
+    let x = i % 2 ? corner.x + wide : corner.x
+    for (const item of row) {
+      const { w } = sizes.get(item)
+      if (i % 2) x -= w
+      Object.assign(item, { x: Math.round(x), y: Math.round(y) })
+      x += i % 2 ? -gap : w + gap
+    }
+    y += highs[i] + gap
+  })
+  chosen = added[0].id
+  commit()
+  showAll(added)
+  added.forEach((item, i) => enter(nodes.get(item.id), { y: -14, delay: i * 50 }))
+}
+
+// A draft in a sequence brings the rest of it, unless some of that is already here.
 export function placeDraft(id, at) {
   read()
   if (!view) renderBoard()
-  const there = items.find(item => item.kind === 'draft' && item.draft === id)
+  const { drafts } = load(), draft = drafts.find(d => d.id === id)
+  if (!draft) return
+  const there = cardOf(draft)
   if (there && !at) {
     choose(there.id)
     showItem(there)
     pop(nodes.get(there.id))
     return play('pop')
   }
-  const draft = load().drafts.find(d => d.id === id)
-  if (!draft) return
   play('drop')
-  add({ kind: 'draft', draft: id, as: draft.platform ?? variations(draft)[0] ?? MAIN }, at)
+  const steps = sequence(drafts, draft)
+  if (steps.length > 1 && !steps.some(cardOf)) return addCards(steps, at)
+  add(card(draft), at ?? beside(steps, draft))
+}
+
+// The middle of the spot next to the step before it, if that is here and there is room.
+function beside(steps, draft) {
+  const before = steps.slice(0, steps.indexOf(draft)).findLast(cardOf)
+  if (!before) return
+  const item = cardOf(before), b = boxOf(item)
+  const node = draw(card(draft)), size = boxOf(node)
+  items.pop()
+  nodes.get(node.id).remove()
+  nodes.delete(node.id)
+  const x = b.x + b.w + 90
+  if (isFree(x, b.y, size.w, size.h)) return { x: x + size.w / 2, y: b.y + size.h / 2 }
+}
+const missing = draft => {
+  const steps = sequence(load().drafts, draft)
+  return steps.length > 1 ? steps.filter(d => !cardOf(d)) : []
+}
+
+function addRest(id) {
+  const back = missing(load().drafts.find(d => d.id === id))
+  for (const draft of back) placeDraft(draft.id)
 }
 
 async function addMedia(file, at) {
@@ -467,6 +556,7 @@ board.addEventListener('contextmenu', event => {
     ...item.kind === 'draft' ? [
       { label: 'Open', icon: 'i-doc', run: () => open(item.draft, item.as) },
       { label: 'Show as', icon: 'i-image', items: looks(item) },
+      ...missing(load().drafts.find(d => d.id === item.draft)).length ? [{ label: 'Add the rest of the sequence', icon: 'i-follow', run: () => addRest(item.draft) }] : [],
     ] : [],
     ...mediaActions(item.image ?? (item.kind === 'draft' ? content(load().drafts.find(d => d.id === item.draft), item.as).image : null)),
     ...item.kind === 'note' ? [{ label: 'Edit', icon: 'i-edit', run: () => edit(item.id) }] : [],
@@ -551,7 +641,14 @@ board.addEventListener('pointerdown', event => {
   dragging = start(event, id)
   renderBar()
 })
+let brushed = null
 board.addEventListener('pointermove', event => {
+  // Passing over a string, with nothing held, makes it swing.
+  if (!pointers.size && view) {
+    const at = toBoard(event.clientX, event.clientY)
+    if (brushed) brush(at.x, at.y, at.x - brushed.x, at.y - brushed.y, 26 / Math.min(1, view.z))
+    brushed = at
+  } else brushed = null
   if (!pointers.has(event.pointerId)) return
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
   dragging?.move(event)
@@ -622,6 +719,7 @@ function drag(event, id) {
       item.x = Math.round(from.x + (clientX - event.clientX) / view.z)
       item.y = Math.round(from.y + (clientY - event.clientY) / view.z)
       put(node, item)
+      if (item.kind === 'draft') tieCards()
     },
     end() {
       node.classList.remove('dragging')

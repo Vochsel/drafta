@@ -349,6 +349,14 @@ main:has(> #board:not([hidden])) { padding: 0; }
 .item { position: absolute; width: max-content; outline: 0; cursor: grab; }
 .item.chosen:not(.ink) { outline: calc(2px / var(--z)) solid var(--link); outline-offset: calc(5px / var(--z)); border-radius: 6px; }
 .item.dragging { cursor: grabbing; z-index: 99999 !important; }
+/* Red string, as on any good board. */
+#strings { position: absolute; z-index: 100000; width: 1px; height: 1px; overflow: visible; fill: none; stroke: #e2475c; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; --thick: max(3px, 1.800px / var(--z)); }
+#strings path { stroke-width: var(--thick); }
+#strings .shade { stroke: #0000002e; translate: 1px 4px; }
+#strings .twist { stroke: #ffffff59; stroke-width: calc(var(--thick) / 3); stroke-dasharray: 4 5; }
+#strings circle { r: calc(var(--thick) * 2.200); fill: #e2475c; stroke: #fff; stroke-width: calc(var(--thick) * .6); filter: drop-shadow(0 1px 2px #0005); }
+.item .label b { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-right: 7px; border-radius: 50%; background: var(--brand); color: #262238; font-size: 13px; }
+.item .label:has(b) { min-width: 40px; }
 .item .label { position: absolute; bottom: 100%; left: 0; max-width: 100%; padding: 0 2px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; color: var(--dim); }
 /* A play button and the time on a video, until it plays. */
 .media .play { position: absolute; inset: 0; display: grid; place-items: center; margin: auto; width: 60px; height: 60px; border-radius: 50%; background: #000000a6; color: #fff; transition: opacity .2s; pointer-events: none; }

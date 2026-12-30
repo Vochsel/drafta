@@ -57,6 +57,7 @@ The Board tab is a moodboard without edges. Click a draft in the list, or drag i
 
 - Draw with the pen or highlighter, and add notes, stickers and pictures. You can also paste or drop a picture.
 - Drawings and stickers on a card stick to it and move along.
+- A draft in a sequence brings its follow-ups along, joined in order by a string that hangs and swings as you move them.
 - Double-click a card to open its draft. Its toolbar changes which platform it is shown as.
 - Scroll or drag to move around. Pinch, or scroll with Ctrl/Cmd, to zoom. The percentage shows everything again.
 - Keys: V move, P pen, H highlighter, E eraser, N note, S stickers, Delete, and arrows to nudge.
