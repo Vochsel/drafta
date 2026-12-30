@@ -14,7 +14,13 @@ Then open http://localhost:8000.
 
 **Links, with any AI.** Press "Copy for AI", paste into a chat, and open the link you get back. It shows up as a suggestion you can use or dismiss. An AI can also write a link that adds a new draft. [llms.txt](llms.txt) explains the format, and [SKILL.md](SKILL.md) is the same thing as an installable skill.
 
-**WebMCP, with an AI in your browser.** The page offers three tools: `list_drafts`, `create_draft` and `suggest_edit`. In Chrome, turn on `chrome://flags/#enable-webmcp-testing`. To have it work without the flag on a public address, register that address for Chrome's WebMCP origin trial and add the token to `index.html`.
+**WebMCP, with an AI in your browser.** The page offers three tools: `list_drafts`, `create_draft` and `suggest_edit`.
+
+- **ChatGPT desktop app:** open Drafta in its built-in browser. [WebMCP is supported there](https://learn.chatgpt.com/docs/webmcp).
+- **Chrome:** turn on `chrome://flags/#enable-webmcp-testing`. To make it work without the flag, register the site for Chrome's WebMCP origin trial and add the token to `index.html`. You also need an agent that uses WebMCP.
+- **Anything else:** use links.
+
+Each browser keeps its own drafts, so ones you wrote in Chrome don't show up in the ChatGPT app's browser.
 
 ## Hosting
 

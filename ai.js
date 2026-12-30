@@ -76,20 +76,20 @@ const TOOLS = [
   },
 ]
 
-// WebMCP is moving from document.modelContext (Chrome's trial) to window.toolManager (current spec).
+// Browsers offer WebMCP on document.modelContext today; the newest spec moves it to window.toolManager.
 export function registerTools() {
   const failed = error => console.warn('WebMCP tool not registered:', error)
   for (const { readOnly = false, execute, name, ...about } of TOOLS) {
     const run = async input => execute(input)
     try {
-      if (window.toolManager) {
-        window.toolManager.registerTool({
+      if (document.modelContext?.registerTool) {
+        document.modelContext.registerTool({ name, execute: run, ...about, annotations: { readOnlyHint: readOnly } })?.catch(failed)
+      } else {
+        window.toolManager?.registerTool({
           name,
           execute: run,
           naturalLanguageProperties: { ...about, annotations: { effectHint: readOnly ? 'none' : 'modifies' } },
         })?.catch(failed)
-      } else {
-        document.modelContext?.registerTool({ name, execute: run, ...about, annotations: { readOnlyHint: readOnly } })?.catch(failed)
       }
     } catch (error) { failed(error) }
   }
