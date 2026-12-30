@@ -521,9 +521,13 @@ function placeBar() {
   const item = find(chosen)
   if (!item || !nodes.has(chosen)) return
   const b = boxOf(item), { width, height } = board.getBoundingClientRect(), gap = item.kind === 'draft' ? 12 : 16
-  const above = b.y * view.z + view.y - bar.offsetHeight - gap, under = (b.y + b.h) * view.z + view.y + gap
+  // Beside the name when there is room, or else above that too.
+  const label = item.kind === 'draft' && nodes.get(chosen).firstChild, wide = b.w * view.z
+  const beside = label && label.offsetWidth && (label.offsetWidth * view.z + bar.offsetWidth + 16 < wide)
+  const name = label && !beside ? label.offsetHeight * view.z : 0
+  const above = b.y * view.z + view.y - bar.offsetHeight - gap - name, under = (b.y + b.h) * view.z + view.y + gap
   const y = above > 8 ? above : under < height - 130 ? under : 64
-  const x = (b.x + b.w / 2) * view.z + view.x - bar.offsetWidth / 2
+  const x = b.x * view.z + view.x + (beside && y === above ? wide - bar.offsetWidth : (wide - bar.offsetWidth) / 2)
   bar.style.left = Math.max(8, Math.min(x, width - bar.offsetWidth - 8)) + 'px'
   bar.style.top = Math.max(8, Math.min(y, height - 130)) + 'px'
 }
