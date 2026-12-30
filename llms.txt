@@ -2,11 +2,11 @@
 
 > A place to draft X and LinkedIn posts. Drafts are saved only in the user's own browser. You add a draft, or suggest an edit to one, by giving the user a link to click.
 
-Base URL: https://vochsel.github.io/drafta/
+Base URL: https://drafta.vochsel.com/
 
 ### Link format
 
-    https://vochsel.github.io/drafta/#draft?platform=x&text=Hello%20world
+    https://drafta.vochsel.com/#draft?platform=x&text=Hello%20world
 
 - `platform`: `x` (280 characters) or `linkedin` (3000 characters). Defaults to `x`.
 - `text`: the full post, as plain text. Needed for a new draft.

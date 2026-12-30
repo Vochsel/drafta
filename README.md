@@ -18,4 +18,4 @@ Then open http://localhost:8000.
 
 ## Hosting
 
-Any static host works. `llms.txt` and `SKILL.md` name `https://vochsel.github.io/drafta/`; change that if the site lives elsewhere.
+The site is hosted on Vercel at https://drafta.vochsel.com. Any static host works, but `llms.txt` and `SKILL.md` name that address, so change it there if the site moves.
