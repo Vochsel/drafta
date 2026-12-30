@@ -3,6 +3,7 @@ import {
   saveVersion, restoreVersion, sameAs, about, MAIN, PLATFORMS, GROUPS, FIELDS, groupOf,
 } from './store.js'
 import { openLink, promptFor, registerTools } from './ai.js'
+import { sequence, join, leave, together, daysBetween } from './sequence.js'
 import { diff } from './text.js'
 import { undo, redo, undoNext, setPlace } from './history.js'
 import { openDates, shortDate, fullDate } from './dates.js'
@@ -43,7 +44,7 @@ function render() {
   const draft = drafts.find(d => d.id === selected)
   view ??= draft && isEmpty(draft) ? variations(draft)[0] ?? MAIN : MAIN
 
-  renderList(data, drafts)
+  renderList(data, together(drafts))
   if (side === 'board') return renderBoard()
 
   $('#editor').hidden = !draft
@@ -55,6 +56,7 @@ function render() {
   $('#date span').textContent = draft.date ? fullDate(draft.date) : 'Post date'
   $('#date').classList.toggle('set', !!draft.date)
   $('#date').title = draft.date ? 'Change the post date' : 'Plan when to post this'
+  renderSequence(data, draft)
   renderPlatforms(draft)
   const isMain = view === MAIN
   $('#write').hidden = !isMain
@@ -103,10 +105,12 @@ function render() {
 // The first line stands in for a name until the user gives one.
 const firstLine = draft => {
   const { title, text } = content(draft, isEmpty(draft) ? variations(draft)[0] : MAIN)
-  return (title || text).trim().split('\n')[0].slice(0, 100)
+  // Replies all share a subject, so what they say tells them apart.
+  return (/^re:/i.test(title) && text.trim() || title || text).trim().split('\n')[0].slice(0, 100)
 }
 const isEmpty = draft => !draft.title && !draft.text
 const heading = draft => draft.name?.trim() || firstLine(draft)
+const nameFor = (draft, step) => heading(draft) || (step > 0 ? 'Empty follow-up' : 'Empty draft')
 const usedPlatforms = draft => [...new Set([draft.platform, ...variations(draft)])].filter(Boolean)
 let drawnList, listed, shownPlace, wasOver = false
 
@@ -115,7 +119,8 @@ function renderList(data, drafts) {
   const onBoard = side === 'board' && placed()
   const item = draft => {
     const waiting = draft.suggestions.length
-    const name = heading(draft) || 'Empty draft'
+    const step = sequence(drafts, draft).indexOf(draft)
+    const name = nameFor(draft, step)
     const [main = el('span', {}, icon('i-doc')), ...others] = platformIcons(draft)
     const button = el('button', { onclick: () => onBoard ? placeDraft(draft.id) : select(draft.id), draggable: true, title: name },
       main, el('strong', {}, name), el('small', {}, ...draft.date ? [el('span', { title: `Planned for ${fullDate(draft.date)}` }, shortDate(draft.date))] : [], ...others))
@@ -131,12 +136,9 @@ function renderList(data, drafts) {
       button.append(there)
     }
     button.dataset.key = draft.id
-    button.ondragstart = ({ dataTransfer }) => {
-      dataTransfer.setData(DRAGGED, draft.id)
-      dataTransfer.effectAllowed = 'move'
-    }
+    button.ondragstart = event => startDrag(event, draft.id)
     if (draft.id === selected && !onBoard) button.setAttribute('aria-current', 'true')
-    return el('li', {}, button)
+    return el('li', { className: step > 0 ? 'step' : '' }, button)
   }
   const folder = name => {
     const inside = drafts.filter(d => d.folder === name)
@@ -156,7 +158,7 @@ function renderList(data, drafts) {
   }
 
   // Rebuilt only when something in it changed, which typing mostly does not.
-  const drawn = JSON.stringify([selected, onBoard && [...onBoard], data.folded, drafts.map(d => [d.id, d.folder, d.date, heading(d), usedPlatforms(d), d.suggestions.length])])
+  const drawn = JSON.stringify([selected, onBoard && [...onBoard], data.folded, drafts.map(d => [d.id, d.folder, d.date, d.series, heading(d), usedPlatforms(d), d.suggestions.length])])
   if (drawn === drawnList) return
   drawnList = drawn
   const focused = $('#list').contains(document.activeElement) && document.activeElement.dataset.key
@@ -177,7 +179,9 @@ const fold = (name, closed) => update(data => {
 function move(ids, name) {
   const back = undoNext()
   update(data => {
-    for (const draft of data.drafts) if (ids.includes(draft.id)) draft.folder = name || undefined
+    // A sequence stays together.
+    const moved = data.drafts.filter(d => ids.includes(d.id)).flatMap(d => sequence(data.drafts, d))
+    for (const draft of moved) draft.folder = name || undefined
   })
   return back
 }
@@ -186,6 +190,84 @@ const folderChoices = draft => [
   ...['', ...folders(load())].map(name => ({ label: name || 'No folder', checked: name === (draft.folder ?? ''), run: () => { move([draft.id], name); play('drop') } })),
   null, { label: 'New folder…', checked: false, run: () => openFolder(null, draft.id) },
 ]
+
+// The drafts that go out one after another, with the open one marked.
+let drawnSequence
+function renderSequence(data, draft) {
+  const steps = sequence(data.drafts, draft), list = $('#sequence')
+  list.hidden = steps.length < 2
+  $('#follow').hidden = !list.hidden
+  const drawn = JSON.stringify([draft.id, steps.map(d => [d.id, d.date, heading(d)])])
+  if (drawn === drawnSequence) return
+  drawnSequence = drawn
+  if (list.hidden) return list.replaceChildren()
+  const focused = list.contains(document.activeElement) && document.activeElement.dataset.key
+  const known = new Set([...list.querySelectorAll('[data-key]')].map(b => b.dataset.key))
+  let last // The latest date so far.
+  list.replaceChildren(...steps.map((d, i) => {
+    const gap = d.date && last ? daysBetween(last, d.date) : null
+    const early = gap < 0 || gap === 0 && d.date.length > 10 && last.length > 10 && d.date < last
+    if (d.date && !early) last = d.date
+    const when = el('small', { className: early ? 'early' : '' }, !d.date ? 'No date' : shortDate(d.date) + (early ? ', too early' : gap ? `, +${gap} day${gap > 1 ? 's' : ''}` : ''))
+    const button = el('button', { draggable: true, title: nameFor(d, i), onclick: () => { if (d.id !== selected) select(d.id, view) } },
+      el('b', {}, i + 1), el('span', {}, el('strong', {}, nameFor(d, i)), when))
+    button.dataset.key = d.id
+    if (d.id === draft.id) button.setAttribute('aria-current', 'step')
+    button.ondragstart = event => startDrag(event, d.id)
+    return el('li', {}, button)
+  }), el('li', { className: 'add' }, el('button', { title: 'Add a draft at the end of the sequence', onclick: () => followUp(steps.at(-1).id) }, icon('i-plus'), 'Follow-up')))
+  for (const button of list.querySelectorAll('[data-key]')) if (known.size && !known.has(button.dataset.key)) enter(button, { x: -10, y: 0 })
+  if (focused) [...list.querySelectorAll('button')].find(b => b.dataset.key === focused)?.focus()
+  // Only this row scrolls, not the page.
+  const now = list.querySelector('[aria-current]').parentElement
+  list.scrollLeft = now.offsetLeft - (list.clientWidth - now.offsetWidth) / 2
+}
+
+function followUp(id) {
+  const before = load().drafts.find(d => d.id === id)
+  const platform = view !== MAIN && id === selected ? view : before.platform
+  play('pop')
+  hop()
+  const draft = createDraft({ after: id, platform })
+  if (side === 'board') placeDraft(draft.id)
+  select(draft.id, platform ?? MAIN)
+  if (platform) $('#post [data-field=text]')?.focus()
+  else focusWrite()
+}
+$('#follow').onclick = () => followUp(selected)
+
+// Puts a draft in the sequence of another, or somewhere else in its own.
+function putInSequence(id, other, place) {
+  const back = undoNext()
+  const find = (data, id) => data.drafts.find(d => d.id === id)
+  update(data => join(data.drafts, find(data, id), find(data, other), place))
+  play('drop')
+  return back
+}
+function takeOut(id) {
+  const back = undoNext()
+  update(data => leave(data.drafts.find(d => d.id === id)))
+  play('remove')
+  toast('Taken out of the sequence. The draft is still here.', back)
+}
+
+function sequenceItems(draft) {
+  const drafts = load().drafts, steps = sequence(drafts, draft), at = steps.indexOf(draft)
+  const others = together(drafts.toSorted((a, b) => b.updated - a.updated)).filter(d => !steps.includes(d) && sequence(drafts, d)[0] === d)
+  return [
+    { label: 'Add follow-up', icon: 'i-follow', run: () => followUp(draft.id) },
+    ...steps.length > 1 ? [
+      ...at > 0 ? [{ label: 'Move earlier', icon: 'i-up', run: () => putInSequence(draft.id, steps[at - 1].id, at - 1) }] : [],
+      ...at < steps.length - 1 ? [{ label: 'Move later', icon: 'i-down', run: () => putInSequence(draft.id, steps[at + 1].id, at + 1) }] : [],
+      { label: 'Take out of the sequence', icon: 'i-close', run: () => takeOut(draft.id) },
+    ] : others.length ? [{ label: 'Make it a follow-up to', icon: 'i-link', items: others.slice(0, 12).map(d => ({ label: nameFor(d, 0), run: () => putInSequence(draft.id, d.id) })) }] : [],
+  ]
+}
+
+const startDrag = ({ dataTransfer }, id) => {
+  dataTransfer.setData(DRAGGED, id)
+  dataTransfer.effectAllowed = 'move'
+}
 
 // Names a new folder for a draft, or changes the one given.
 function openFolder(name, id) {
@@ -385,7 +467,7 @@ function newDraft(folder) {
   play('pop')
   hop()
   // An empty draft that is still around does the job.
-  const empty = load().drafts.find(d => isBlank(d) && d.folder === folder && !d.versions.length && !d.suggestions.length)
+  const empty = load().drafts.find(d => isBlank(d) && !d.series && !d.date && d.folder === folder && !d.versions.length && !d.suggestions.length)
   const id = empty?.id ?? createDraft().id
   if (folder && !empty) update(data => { data.drafts.find(d => d.id === id).folder = folder }, { quiet: true })
   if (side === 'board') placeDraft(id)
@@ -452,7 +534,8 @@ const typed = ({ target }) => {
 }
 // Starting a new draft on a platform fills the main version too, so that the other platforms get it.
 function set(field, value) {
-  if (view !== MAIN && isBlank(current(load()))) leading = true
+  const draft = current(load())
+  if (view !== MAIN && (isBlank(draft) || field === 'text' && !draft.text && !Object.keys(draft.variants).length)) leading = true
   edit(draft => setField(draft, leading ? MAIN : view, field, value), { key: field !== 'image' && `${view} ${field}` })
 }
 onWrite((text, rich) => edit(draft => {
@@ -499,6 +582,43 @@ sidebar.ondrop = event => {
   dropMark()
   play('drop')
   move([id], event.target.closest('.folder')?.dataset.folder)
+}
+
+// Dropping a draft on the sequence puts it there.
+const strip = $('#sequence')
+const markStep = step => {
+  for (const node of strip.querySelectorAll('.before')) node.classList.remove('before')
+  step?.classList.add('before')
+}
+const stepAt = x => [...strip.children].find(li => { const { left, width } = li.getBoundingClientRect(); return x < left + width / 2 }) ?? strip.lastElementChild
+strip.ondragover = event => {
+  if (!event.dataTransfer.types.includes(DRAGGED)) return
+  event.preventDefault()
+  markStep(stepAt(event.clientX))
+}
+strip.ondragleave = ({ relatedTarget }) => { if (!strip.contains(relatedTarget)) markStep() }
+strip.ondragend = () => markStep()
+strip.ondrop = event => {
+  const id = event.dataTransfer.getData(DRAGGED)
+  if (!id) return
+  event.preventDefault()
+  const ids = [...strip.querySelectorAll('[data-key]')].map(b => b.dataset.key), from = ids.indexOf(id)
+  let to = [...strip.children].indexOf(stepAt(event.clientX))
+  markStep()
+  // Taking it from where it was moves the ones after it up.
+  if (from >= 0 && from < to) to--
+  if (from !== to) putInSequence(id, ids.find(other => other !== id), to)
+}
+strip.oncontextmenu = event => {
+  const button = event.target.closest('[data-key]')
+  if (!button) return
+  event.preventDefault()
+  const draft = load().drafts.find(d => d.id === button.dataset.key)
+  openMenu(menuPlace(event, button), [
+    ...sequenceItems(draft),
+    null,
+    { label: 'Delete', icon: 'i-trash', danger: true, run: () => removeDraft(draft.id) },
+  ], nameFor(draft, 1))
 }
 
 $('#draft-name').oninput = ({ target }) => edit(draft => { draft.name = target.value }, { key: 'name' })
@@ -594,8 +714,13 @@ function copied(button, party) {
 }
 addEventListener('drafta-undo', () => play('undo'))
 function removeDraft(id) {
+  const wasOpen = id === selected && side === 'drafts', was = view
   const back = undoNext()
+  const { drafts } = load(), steps = sequence(drafts, drafts.find(d => d.id === id)), at = steps.findIndex(d => d.id === id)
+  const next = steps[at - 1] ?? steps[at + 1]
   update(data => { data.drafts = data.drafts.filter(d => d.id !== id) })
+  // The rest of its sequence is closer than the draft changed last.
+  if (next && wasOpen) select(next.id, was)
   play('remove')
   toast('Draft deleted', back)
 }
@@ -605,6 +730,7 @@ function duplicate(id) {
   const copy = update(data => {
     const draft = structuredClone(data.drafts.find(d => d.id === id))
     Object.assign(draft, { id: newId(), updated: Date.now(), name: `${heading(draft) || 'Empty draft'} copy`, suggestions: [] })
+    leave(draft)
     data.drafts.push(draft)
     return draft
   })
@@ -640,6 +766,8 @@ $('#list').oncontextmenu = event => {
       : [{ label: 'Put on the board', icon: 'i-board', run: () => { side = 'board'; render(); placeDraft(draft.id) } }],
     { label: 'Rename', icon: 'i-edit', run: () => rename(draft.id) },
     { label: draft.date ? 'Change post date' : 'Set post date', icon: 'i-calendar', run: () => { select(draft.id, draft.id === selected ? view : null); pickDate() } },
+    ...sequenceItems(draft),
+    null,
     { label: 'Move to folder', icon: 'i-folder', items: folderChoices(draft) },
     { label: 'Duplicate', icon: 'i-copy', run: () => duplicate(draft.id) },
     { label: 'Download', icon: 'i-download', items: downloads(draft, content(draft)) },

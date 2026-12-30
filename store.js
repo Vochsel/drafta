@@ -6,6 +6,7 @@
 //   text, title, to, image,      the main version, which the Draft tab shows. image is an id, see files.js
 //   rich?,        the main text with its formatting, see rich.js
 //   date?,        when the user plans to post it, see dates.js
+//   series?, step?,      which sequence it is in and where, see sequence.js
 //   platform?,    what the draft was started for, if anything
 //   variants: { [platform]: { field: change } },      only what differs from the main version, see content()
 //   versions: [{ id, saved, platform, text, rich, title, to, image, variants }],
@@ -16,6 +17,7 @@
 import { merge, isRewrite, newId } from './text.js'
 import { openFiles } from './files.js'
 import { record } from './history.js'
+import { sequence, join, nextDate } from './sequence.js'
 
 const KEY = 'drafta'
 const BLOB = 'drafta-image-' // See files.js, which moves these out.
@@ -259,13 +261,29 @@ function checkPlatform(platform) {
   if (!Object.hasOwn(PLATFORMS, platform)) throw new Error(`platform must be one of: ${Object.keys(PLATFORMS).join(', ')}.`)
 }
 
-export function createDraft({ platform, ...values } = {}) {
+// after is the id of the draft that the new one follows up.
+export function createDraft({ platform, after, ...values } = {}) {
   if (platform != null) checkPlatform(platform)
   const { note, ...fields } = given(values, ['text', 'title', 'to', 'note', 'name'])
   return update(data => {
+    const before = after == null ? null : data.drafts.find(d => d.id === after)
+    if (before === undefined) throw new Error(`No draft with id "${after}" in this browser.`)
+    if (before) {
+      platform ??= before.platform
+      if (PLATFORMS[platform]?.to) {
+        // An email goes to the same people, as a reply.
+        const { title, to } = content(before, platform)
+        fields.to ??= to
+        fields.title ??= title && (/^re:/i.test(title) ? title : `Re: ${title}`)
+      }
+    }
     const draft = {
       id: newId(), platform, text: '', ...fields, updated: Date.now(),
       variants: {}, versions: [], suggestions: note ? [{ id: newId(), note }] : [],
+    }
+    if (before) {
+      draft.date = nextDate(data.drafts, before)
+      join(data.drafts, draft, before, sequence(data.drafts, before).indexOf(before) + 1)
     }
     data.drafts.push(draft)
     return draft

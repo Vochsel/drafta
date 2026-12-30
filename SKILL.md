@@ -16,6 +16,7 @@ Drafta keeps drafts in the user's own browser and shows each one as it will look
 - `title`: the YouTube title or the email subject. Other platforms do not show it.
 - `to`: email recipients, for `gmail` and `outlook`.
 - `name`: optional short name for a new draft, to find it by. It is not part of the post.
+- `after`: optional, for a follow-up. The id of the draft it follows, which the user gives you when they paste that draft from Drafta. The new draft goes right after it in the sequence.
 - `note`: optional feedback, or the reason for an edit, in a sentence or two.
 
 | platform | What it is | Text limit |

@@ -14,6 +14,7 @@
 <link rel="modulepreload" href="history.js">
 <link rel="modulepreload" href="menu.js">
 <link rel="modulepreload" href="dates.js">
+<link rel="modulepreload" href="sequence.js">
 <link rel="modulepreload" href="preview.js">
 <link rel="modulepreload" href="files.js">
 <link rel="modulepreload" href="media.js">
@@ -106,10 +107,12 @@
     <div id="work">
       <div id="title">
         <input id="draft-name" aria-label="Draft name" title="Only you see this name" maxlength="100" autocomplete="off">
+        <button id="follow" class="quiet" title="Add a draft that goes out after this one"><svg class="icon line"><use href="#i-follow"/></svg><span>Add follow-up</span></button>
         <button id="date" class="quiet" aria-haspopup="dialog" aria-expanded="false"><svg class="icon line"><use href="#i-calendar"/></svg><span></span></button>
         <button id="move" class="quiet" aria-haspopup="menu" aria-expanded="false" aria-label="Move to a folder" title="Move to a folder"><svg class="icon line"><use href="#i-folder"/></svg></button>
         <button id="delete" class="quiet" aria-label="Delete draft" title="Delete draft"><svg class="icon line"><use href="#i-trash"/></svg></button>
       </div>
+      <ol id="sequence" aria-label="Sequence" hidden></ol>
       <div id="platforms" role="group" aria-label="Platform"></div>
       <div id="types" role="group" aria-label="Post type" hidden></div>
       <div id="variation"><span id="status"></span><button id="reset" title="Drop these changes and follow Draft again">Reset</button><button id="make-main" title="Replace the Draft text with this version, for every platform">Use in Draft</button><output id="count"></output></div>
@@ -271,6 +274,8 @@
 <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.500v13l10.500-6.500z"/></symbol>
 <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.500 6v12M15.500 6v12"/></symbol>
 <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10h17M8 3v4M16 3v4"/></symbol>
+<symbol id="i-follow" viewBox="0 0 24 24"><path d="M5 4v7a4 4 0 0 0 4 4h10M14.500 10.500 19 15l-4.500 4.500"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
 <symbol id="i-none" viewBox="0 0 24 24"></symbol>
 <symbol id="i-next" viewBox="0 0 24 24"><path d="M10 7l5 5-5 5"/></symbol>
 <symbol id="i-board" viewBox="0 0 24 24"><rect x="3.500" y="4.500" width="17" height="15" rx="2.500"/><path d="M7.500 8.500h4.500v5H7.500zM15.500 9v2.500M12 16.500h4.500"/></symbol>

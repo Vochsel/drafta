@@ -1,12 +1,13 @@
 // The two ways an AI reaches Drafta: links it writes, and WebMCP tools it calls.
 import { load, createDraft, suggestEdit, content, variations, about, MAIN, PLATFORMS } from './store.js'
+import { sequence, previous } from './sequence.js'
 import { fileOf, dataUrl } from './files.js'
 import { kindOf } from './media.js'
 import { nameOf, problems, skillFile, createSkill, findSkill } from './skills.js'
 
 const site = () => new URL('.', location.href).href
 
-// #draft?platform=x&text=...&title=...&to=...&note=...&id=...
+// #draft?platform=x&text=...&title=...&to=...&note=...&after=...&id=...
 // With the id of a draft in this browser it adds a suggestion, otherwise it makes a new draft.
 // Returns the draft and the platform to show, or null when the address is not such a link.
 export function openLink() {
@@ -19,6 +20,8 @@ export function openLink() {
     return { draft, platform: link.platform ?? MAIN }
   }
   if (!link.text?.trim() && !link.title?.trim()) throw new Error('That link has no text.')
+  // The draft it should follow may be gone by now.
+  if (!drafts.some(d => d.id === link.after)) delete link.after
   const same = drafts.find(d => d.platform === link.platform &&
     ['text', 'title', 'to'].every(k => (d[k] ?? '') === (link[k] ?? '').trim()))
   const draft = same ?? createDraft(link)
@@ -31,7 +34,11 @@ export function promptFor(draft, platform) {
   const isMain = platform === MAIN
   const title = isMain && !shown.title ? '' : named
   const limits = [limit && `The text limit is ${limit} characters.`, titleLimit && `The title limit is ${titleLimit}.`].filter(Boolean)
-  return `Review this ${isMain ? '' : label + ' '}draft and suggest a better version. ${isMain ? 'Use plain text.' : limits.join(' ')}
+  // What went before it, so that a follow-up doesn't repeat it.
+  const { drafts } = load(), steps = sequence(drafts, draft), step = steps.indexOf(draft)
+  const earlier = steps.slice(0, step).map((d, i) => `<step number="${i + 1}">\n${content(d, platform).text}\n</step>`)
+  const place = step > 0 ? `\n\nIt is step ${step + 1} of ${steps.length} in a sequence. These go out before it:\n${earlier.join('\n')}` : ''
+  return `Review this ${isMain ? '' : label + ' '}draft and suggest a better version. ${isMain ? 'Use plain text.' : limits.join(' ')}${place}
 
 <draft>
 ${title ? `${title}: ${shown.title}\n\n` : ''}${shown.text}
@@ -66,6 +73,7 @@ const draftShape = object({
   id: string('Draft id'),
   name: string('What the user calls this draft. It is not part of the post.'),
   postDate: string('When the user plans to post it, in their own time zone, such as 2027-01-05 or 2027-01-05T09:00. Drafta itself never posts.'),
+  after: string('Id of the draft this one follows up, when it is part of a sequence'),
   ...shown,
   platform: { ...platform, description: 'What the draft was started for, if anything in particular' },
   variations: {
@@ -81,7 +89,7 @@ function describe(draft) {
     const { count, limit } = about(platform ?? MAIN)
     return { platform, title: title || undefined, to: to || undefined, text, length: count(text), limit, hasImage: kindOf(image) === 'image', hasVideo: kindOf(image) === 'video' }
   }
-  return JSON.parse(JSON.stringify({ id: draft.id, name: draft.name?.trim() || undefined, postDate: draft.date, ...describeAs(draft.platform, MAIN), variations: variations(draft).map(p => describeAs(p)) }))
+  return JSON.parse(JSON.stringify({ id: draft.id, name: draft.name?.trim() || undefined, postDate: draft.date, after: previous(load().drafts, draft)?.id, ...describeAs(draft.platform, MAIN), variations: variations(draft).map(p => describeAs(p)) }))
 }
 
 const skillShape = object({
@@ -137,6 +145,7 @@ const TOOLS = [
       title,
       to: string('Email recipients, for gmail and outlook'),
       name: string('Optional short name to find the draft by. It is not part of the post.'),
+      after: string('Id of the draft that this one follows up. It goes right after that one in the sequence, on the same platform unless you give another. For a new sequence, make the first draft, then each next one with the id of the one before.'),
     }, ['text']),
     outputSchema: draftShape,
     execute: input => {

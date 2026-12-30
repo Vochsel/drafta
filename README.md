@@ -16,6 +16,15 @@ Add an image or video with the button under a draft, or paste or drop one on the
 
 "Post date" above a draft sets the day, and a time if you like, that you plan to post it. The list shows it, and the previews show it the way each platform writes dates. It is only a plan: Drafta never posts anything.
 
+## Follow-ups
+
+"Add follow-up" makes a draft that goes out after the one you are on. The sequence then shows above the draft, in order, and together in the list.
+
+- A follow-up starts on the same platform and in the same folder. An email keeps its recipients, and its subject as "Re: …".
+- If the draft before it has a post date, the follow-up gets one three days later, or as long after it as the last two were apart. You can change it.
+- Drag a step to move it, or drag a draft from the list onto the sequence to add it. Right-click has the same choices.
+- Each step is a full draft, with its own versions and variations. Taking one out, or deleting one, leaves the others.
+
 ## Formatting
 
 The Draft tab has bold, lists, links and so on, and takes Markdown as you type. Social posts are plain text, so there:
