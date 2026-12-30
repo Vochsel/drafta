@@ -249,10 +249,17 @@ $('#zoom-fit').onclick = fit
 $('#board-undo').onclick = () => { undo(); play('undo') }
 $('#board-redo').onclick = () => { redo(); play('pop') }
 
+let ctrl = false // Whether the key is really down.
+for (const type of ['keydown', 'keyup']) addEventListener(type, event => { ctrl = event.ctrlKey }, true)
+addEventListener('blur', () => { ctrl = false })
 board.addEventListener('wheel', event => {
   event.preventDefault()
   const by = event.deltaMode ? 16 : 1
-  if (event.ctrlKey || event.metaKey) return zoom(view.z * Math.exp(-Math.max(-40, Math.min(40, event.deltaY * by)) * .01), { x: event.clientX, y: event.clientY })
+  if (event.ctrlKey || event.metaKey) {
+    // A pinch on a trackpad says that Ctrl is held, and moves in much smaller steps than scrolling does.
+    const step = event.deltaY * by, pinch = event.ctrlKey && !ctrl
+    return zoom(view.z * Math.exp(-(pinch ? Math.max(-40, Math.min(40, step)) * .01 : Math.max(-100, Math.min(100, step)) * .002)), { x: event.clientX, y: event.clientY })
+  }
   view.x -= event.deltaX * by
   view.y -= event.deltaY * by
   look()
