@@ -1,28 +1,16 @@
 import {
-  load, update, createDraft, content, setField, addImage, getImage, backup, folders, variations, differences, standsAlone, makeMain,
+  load, update, createDraft, content, setField, addBlob, getBlob, backup, folders, variations, differences, standsAlone, makeMain,
   saveVersion, restoreVersion, sameAs, PLATFORMS, GROUPS, FIELDS, groupOf,
 } from './store.js'
 import { openLink, promptFor, registerTools } from './ai.js'
 import { diff } from './text.js'
-
-const $ = selector => document.querySelector(selector)
-const el = (tag, props, ...children) => {
-  const node = Object.assign(document.createElement(tag), props)
-  node.append(...children)
-  return node
-}
-
-const icon = name => {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  svg.innerHTML = `<use href="#${name}"/>`
-  svg.classList.add('icon', name)
-  svg.setAttribute('aria-hidden', 'true')
-  return svg
-}
+import { $, el, icon, fill, toast, copy } from './dom.js'
+import { renderSkills, newSkill } from './skills-ui.js'
 
 const DRAGGED = 'application/x-drafta'
 const NEW = '/new'
 const FULL = 'Not saved: browser storage is full. Remove an image or an old draft.'
+let side = 'drafts' // Or skills.
 let selected = null
 let view = null // The platform being shown, which may not be the draft's main one.
 const openVersions = new Set()
@@ -38,20 +26,25 @@ const edit = change => update(data => {
 function render() {
   const data = load()
   const { profile } = data
+  renderProfile(profile)
+  for (const button of $('#sides').children) button.setAttribute('aria-pressed', button.dataset.side === side)
+  $('#new').textContent = side === 'skills' ? 'New skill' : 'New draft'
+  for (const node of document.querySelectorAll('.drafts, .skills')) node.hidden = !node.classList.contains(side)
+  if (side === 'skills') return renderSkills()
+
   const drafts = data.drafts.toSorted((a, b) => b.updated - a.updated)
   if (!drafts.some(d => d.id === selected)) { selected = drafts[0]?.id; view = null }
   const draft = drafts.find(d => d.id === selected)
   view ??= draft?.platform
 
   renderList(data, drafts)
-  renderProfile(profile)
 
   $('#editor').hidden = !draft
   $('#empty').hidden = !!draft
   if (!draft) return
   const shown = content(draft, view)
   renderPlatforms(draft)
-  renderPost(shown, getImage(shown.image), profile)
+  renderPost(shown, getBlob(shown.image), profile)
 
   $('#suggestions').replaceChildren(...draft.suggestions.map(s => {
     const card = el('div', { className: 'card' })
@@ -226,14 +219,6 @@ function renderVersion(draft, version) {
 
 const pickProfile = profile => Object.fromEntries(PROFILE.map(field => [field, profile[field]]))
 
-function fill(parent, values) {
-  for (const input of parent.querySelectorAll('[data-field]')) {
-    const value = values[input.dataset.field] ?? ''
-    // Setting value moves the cursor, so leave it alone when nothing changed.
-    if (input.value !== value) input.value = value
-  }
-}
-
 function renderAvatars(parent, profile) {
   for (const avatar of parent.querySelectorAll('.avatar')) {
     avatar.style.backgroundImage = profile.avatar ? `url(${profile.avatar})` : ''
@@ -306,23 +291,11 @@ const marked = (before, after) =>
   diff(before, after).map(({ type, text }) => type === 'same' ? text : el(type, {}, text))
 
 function select(id, platform = null) {
+  side = 'drafts'
   selected = id
   view = platform
   render()
   $('#list [aria-current]')?.scrollIntoView({ block: 'nearest' })
-}
-
-let toastTimer
-function toast(message, back) {
-  // An open window covers the rest of the page, so the message goes inside it.
-  ;($('dialog[open]') ?? document.body).append($('#toast'))
-  const [text, button] = $('#toast').children
-  text.textContent = message
-  button.hidden = !back
-  button.onclick = () => { $('#toast').hidden = true; back() }
-  $('#toast').hidden = false
-  clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => { $('#toast').hidden = true }, back ? 8000 : 3000)
 }
 
 // Remembers a draft as it is now. Calling the result puts it back, leaving other drafts alone.
@@ -368,12 +341,15 @@ function dismiss(suggestion) {
   })
 }
 
-const copy = async (text, message) => {
-  try { await navigator.clipboard.writeText(text); toast(message) }
-  catch { toast('The browser blocked copying') }
+$('#sides').onclick = ({ target }) => {
+  if (!target.dataset.side) return
+  side = target.dataset.side
+  render()
 }
+$('#new').onclick = () => side === 'skills' ? newSkill() : newDraft()
+$('#first').onclick = () => newDraft()
 
-$('#new').onclick = $('#first').onclick = () => {
+function newDraft() {
   // An empty draft that is still around does the job.
   const empty = load().drafts.find(d => isBlank(d) && !d.folder && !d.versions.length && !d.suggestions.length)
   select(empty?.id ?? createDraft({ platform: view ?? undefined }).id)
@@ -407,7 +383,7 @@ $('#save-version').onclick = saveNow
 addEventListener('keydown', event => {
   if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 's') return
   event.preventDefault()
-  if (selected && !$('dialog[open]')) saveNow()
+  if (side === 'drafts' && selected && !$('dialog[open]')) saveNow()
 })
 $('#platforms').onclick = ({ target }) => {
   const group = target.closest('button')?.dataset.group
@@ -451,7 +427,7 @@ const dropMark = folder => {
   folder?.classList.add('drop')
 }
 sidebar.ondragover = event => {
-  if (!event.dataTransfer.types.includes(DRAGGED)) return
+  if (side !== 'drafts' || !event.dataTransfer.types.includes(DRAGGED)) return
   event.preventDefault()
   dropMark(event.target.closest('.folder') ?? $('#list'))
 }
@@ -483,7 +459,7 @@ async function useImage(file, kind) {
   try {
     const image = await shrink(file, kind === 'avatar' ? 128 : 1080)
     if (kind === 'avatar') update(data => { data.profile.avatar = image })
-    else edit(draft => setField(draft, view, 'image', addImage(image)))
+    else edit(draft => setField(draft, view, 'image', addBlob(image)))
   } catch (error) {
     toast(error.name === 'QuotaExceededError' ? FULL : 'That file could not be read as an image')
   }
@@ -502,7 +478,7 @@ $('main').ondragover = event => { if (event.dataTransfer.types.includes('Files')
 $('main').ondrop = event => {
   if (!event.dataTransfer.types.includes('Files')) return
   event.preventDefault()
-  const file = selected && imageIn(event.dataTransfer)
+  const file = side === 'drafts' && selected && imageIn(event.dataTransfer)
   if (file) useImage(file, 'image')
 }
 

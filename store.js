@@ -1,8 +1,8 @@
 // Drafts live in this browser's localStorage and nowhere else.
-// { profile, folded: [names of closed folders], drafts: [draft] }
+// { profile, folded: [names of closed folders], drafts: [draft], skills: [see skills.js] }
 // draft: {
 //   id, updated, folder?,      a folder is only a name, and exists while a draft is in it
-//   platform, text, title, to, image,      the main version. image is an id, see getImage()
+//   platform, text, title, to, image,      the main version. image is an id, see getBlob()
 //   variants: { [platform]: { field: change } },      only what differs from the main version, see content()
 //   versions: [{ id, saved, platform, text, title, to, image, variants }],
 //   suggestions: [{ id, platform?, title?, text?, note? }],
@@ -47,6 +47,7 @@ export function load() {
   if (cached && stored === saved) return cached
   const data = JSON.parse(stored) ?? { profile: {}, drafts: [] }
   data.folded ??= []
+  data.skills ??= []
   for (const draft of data.drafts) {
     draft.variants ??= {}
     draft.versions ??= []
@@ -64,7 +65,7 @@ export function update(change) {
   data.folded = data.folded.filter(name => folders(data).includes(name))
   save(data)
   cached = data
-  dropUnusedImages(data)
+  dropUnusedBlobs(data)
   dispatchEvent(new Event('drafta-change'))
   return result
 }
@@ -75,32 +76,35 @@ function save(data) {
   saved = text
 }
 
-// Each image has its own storage key, so that typing does not rewrite them all. Drafts, variations and versions share them.
-const IMAGE = 'drafta-image-'
-export const getImage = id => id ? localStorage.getItem(IMAGE + id) : null
-const imageIds = () => Object.keys(localStorage).filter(key => key.startsWith(IMAGE)).map(key => key.slice(IMAGE.length))
+// Each image or other file has its own storage key, as a data URL, so that typing does not rewrite them all.
+// Drafts, variations, versions and skills refer to it by id, and can share it.
+const BLOB = 'drafta-image-'
+export const getBlob = id => id ? localStorage.getItem(BLOB + id) : null
+const blobIds = () => Object.keys(localStorage).filter(key => key.startsWith(BLOB)).map(key => key.slice(BLOB.length))
 
-export function addImage(url) {
-  const id = imageIds().find(known => getImage(known) === url) ?? newId()
-  localStorage.setItem(IMAGE + id, url)
+export function addBlob(url) {
+  const id = blobIds().find(known => getBlob(known) === url) ?? newId()
+  localStorage.setItem(BLOB + id, url)
   return id
 }
 
-const imagesIn = draft => [draft, ...draft.versions].flatMap(({ image, variants }) =>
-  [image, ...Object.values(variants).map(variant => variant.image?.value)]).filter(Boolean)
+const blobsIn = item => (item.files
+  ? item.files.map(file => file.data)
+  : [item, ...item.versions].flatMap(({ image, variants }) => [image, ...Object.values(variants).map(variant => variant.image?.value)])
+).filter(Boolean)
 
-function dropUnusedImages(data) {
-  const used = new Set(data.drafts.flatMap(imagesIn))
-  for (const id of imageIds()) if (!used.has(id)) localStorage.removeItem(IMAGE + id)
+function dropUnusedBlobs(data) {
+  const used = new Set([...data.drafts, ...data.skills].flatMap(blobsIn))
+  for (const id of blobIds()) if (!used.has(id)) localStorage.removeItem(BLOB + id)
 }
 
-// A copy of a draft that can be put back later, even once its images are gone.
-export function backup(draft) {
-  const copy = structuredClone(draft)
-  const images = imagesIn(copy).map(id => [id, getImage(id)])
+// A copy of a draft or skill that can be put back later, even once its images are gone.
+export function backup(item, list = 'drafts') {
+  const copy = structuredClone(item)
+  const images = blobsIn(copy).map(id => [id, getBlob(id)])
   return () => update(data => {
-    for (const [id, url] of images) if (url) localStorage.setItem(IMAGE + id, url)
-    data.drafts = [...data.drafts.filter(d => d.id !== copy.id), structuredClone(copy)]
+    for (const [id, url] of images) if (url) localStorage.setItem(BLOB + id, url)
+    data[list] = [...data[list].filter(d => d.id !== copy.id), structuredClone(copy)]
   })
 }
 
@@ -116,9 +120,9 @@ function moveImages(data, before) {
   }
   try {
     save(data)
-    for (const [id, url] of Object.entries(images)) localStorage.setItem(IMAGE + id, url)
+    for (const [id, url] of Object.entries(images)) localStorage.setItem(BLOB + id, url)
   } catch (error) {
-    for (const id of Object.keys(images)) localStorage.removeItem(IMAGE + id)
+    for (const id of Object.keys(images)) localStorage.removeItem(BLOB + id)
     localStorage.setItem(KEY, before)
     throw error
   }
@@ -127,7 +131,7 @@ function moveImages(data, before) {
 export const folders = data =>
   [...new Set(data.drafts.map(d => d.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
 
-function newId() { return crypto.getRandomValues(new Uint32Array(1))[0].toString(36) }
+export function newId() { return crypto.getRandomValues(new Uint32Array(1))[0].toString(36) }
 
 // What a platform shows. A variation follows the main version except for its own changes:
 // { value } replaces a field, and { base, text } is an edit of base, reapplied to the main text as that changes.

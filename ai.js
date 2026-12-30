@@ -1,5 +1,6 @@
 // The two ways an AI reaches Drafta: links it writes, and WebMCP tools it calls.
-import { load, createDraft, suggestEdit, content, variations, PLATFORMS } from './store.js'
+import { load, createDraft, suggestEdit, content, variations, PLATFORMS, getBlob } from './store.js'
+import { nameOf, problems, skillFile, createSkill, findSkill } from './skills.js'
 
 const site = () => new URL('.', location.href).href
 
@@ -75,6 +76,39 @@ function describe(draft) {
   return JSON.parse(JSON.stringify({ id: draft.id, ...about(draft.platform), variations: variations(draft).map(about) }))
 }
 
+const skillShape = object({
+  id: string('Skill id'),
+  name: string('Skill name in the Agent Skills format'),
+  description: string('What the skill does and when to use it'),
+  files: { type: 'array', items: string('Path of a file that comes with the skill') },
+})
+
+const describeSkill = skill => ({
+  id: skill.id, name: nameOf(skill), description: skill.description.trim(), files: skill.files.map(f => f.path),
+})
+
+function readSkill({ id, file }) {
+  const skill = findSkill(id)
+  if (!skill) throw new Error(`No skill with id "${id}" in this browser.`)
+  const path = file?.replace(/^\.?\//, '') || 'SKILL.md'
+  if (path === 'SKILL.md') return { path, content: skillFile(skill) }
+  const found = skill.files.find(f => f.path === path)
+  if (!found) throw new Error(`That skill has no file "${path}".`)
+  return { path, content: found.data ? getBlob(found.data) : found.text }
+}
+
+function saveSkill({ name, description, instructions, files = [] }) {
+  for (const [key, value] of Object.entries({ name, description, instructions }))
+    if (typeof value !== 'string' || !value.trim()) throw new Error(`${key} is required.`)
+  if (!Array.isArray(files) || files.some(f => typeof f?.path !== 'string' || typeof f.text !== 'string')) throw new Error('Each file needs a path and text.')
+  const skill = { title: name.trim(), description: description.trim(), body: instructions.trim(), links: [], files: files.map(({ path, text, note }) => ({ path, text, note: String(note ?? '') })) }
+  const wrong = problems(skill)
+  if (wrong.length) throw new Error(wrong.join(' '))
+  return describeSkill(createSkill(skill))
+}
+
+const FIRST = 'Before writing, check list_skills for how this user wants things written, such as their tone of voice.'
+
 const TOOLS = [
   {
     name: 'list_drafts',
@@ -88,7 +122,7 @@ const TOOLS = [
   {
     name: 'create_draft',
     title: 'Create draft',
-    description: 'Save a new draft of a social post, video or email. It is only saved in Drafta, never published or sent.',
+    description: 'Save a new draft of a social post, video or email. It is only saved in Drafta, never published or sent. ' + FIRST,
     inputSchema: object({
       platform,
       text: string('Post text, caption, video description or email body. Plain text with line breaks.'),
@@ -104,7 +138,7 @@ const TOOLS = [
   {
     name: 'suggest_edit',
     title: 'Suggest edit',
-    description: 'Suggest a rewrite of a draft, leave review feedback on it, or both. The user sees the changes and decides whether to use them, so the draft does not change yet. Call it several times to offer alternatives.',
+    description: 'Suggest a rewrite of a draft, leave review feedback on it, or both. The user sees the changes and decides whether to use them, so the draft does not change yet. Call it several times to offer alternatives. ' + FIRST,
     inputSchema: object({
       id: string('Draft id from list_drafts'),
       platform: { ...platform, description: 'The platform to rewrite it for. Another platform than the main one makes or changes a variation, and leaves the main version alone. Defaults to the main one.' },
@@ -114,6 +148,44 @@ const TOOLS = [
     }, ['id']),
     outputSchema: draftShape,
     execute: input => describe(suggestEdit(input)),
+  },
+  {
+    name: 'list_skills',
+    title: 'List skills',
+    description: 'Get the skills this user wrote, such as their tone of voice, with what each is for. When one fits the task, read it with read_skill and follow it.',
+    inputSchema: object({}),
+    outputSchema: object({ skills: { type: 'array', items: skillShape } }),
+    readOnly: true,
+    execute: () => ({ skills: load().skills.filter(s => !problems(s).length).map(describeSkill) }),
+  },
+  {
+    name: 'read_skill',
+    title: 'Read skill',
+    description: 'Get the instructions of a skill (its SKILL.md), or one of the files that come with it.',
+    inputSchema: object({
+      id: string('Skill id from list_skills'),
+      file: string('Path of a file of the skill. Leave it out for the instructions.'),
+    }, ['id']),
+    outputSchema: object({ path: string('Path of the file'), content: string('Text of the file, or a data URL when it is an image or other binary file') }),
+    readOnly: true,
+    execute: readSkill,
+  },
+  {
+    name: 'create_skill',
+    title: 'Create skill',
+    description: 'Save a new skill for this user when they ask for one, for example their tone of voice, worked out from their drafts. It cannot change a skill they already have.',
+    inputSchema: object({
+      name: string('Short name, such as Tone of voice'),
+      description: string('What the skill does and when to use it, up to 1024 characters'),
+      instructions: string('The instructions, in Markdown, without front matter'),
+      files: {
+        type: 'array',
+        description: 'Longer reference texts, kept out of the instructions',
+        items: object({ path: string('For example references/examples.md'), text: string('Text of the file'), note: string('What the file is for') }, ['path', 'text']),
+      },
+    }, ['name', 'description', 'instructions']),
+    outputSchema: skillShape,
+    execute: saveSkill,
   },
 ]
 

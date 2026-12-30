@@ -46,4 +46,4 @@ A draft has one main version, and every platform shows it unless it has a variat
 - Give each link as a clickable Markdown link, one per draft, platform or alternative.
 - Links cannot carry images. The user adds those in Drafta.
 - You cannot read drafts by fetching the site. Ask the user to press "Copy for AI" and paste the result.
-- If you are operating the user's browser and the page offers the WebMCP tools `list_drafts`, `create_draft` and `suggest_edit`, use those instead of links.
+- If you are operating the user's browser and the page offers the WebMCP tools `list_drafts`, `create_draft` and `suggest_edit`, use those instead of links. The user may have written skills there, such as their tone of voice: before writing, call `list_skills`, then `read_skill` for each one that fits, and follow it.

@@ -36,6 +36,8 @@ Give the user the finished link as a clickable Markdown link. For several drafts
 
 If you are operating the user's browser and it supports WebMCP, the open page offers the tools `list_drafts`, `create_draft` and `suggest_edit`. Use them instead of links. `suggest_edit` takes a `platform` too.
 
+The user may have written skills there, such as their tone of voice. Before you write or rewrite anything, call `list_skills`, then `read_skill` for each one that fits, and follow it. `create_skill` saves a new one when they ask for it.
+
 ## Skills
 
 - [Drafta skill](SKILL.md): the same instructions as an installable agent skill

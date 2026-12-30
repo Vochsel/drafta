@@ -18,6 +18,14 @@ Every draft has a main version. The other platforms show the same thing until yo
 
 Folders are optional. Use the folder button under a draft to put it in one, or drag drafts between folders in the sidebar. A folder disappears when its last draft leaves, and removing a folder keeps its drafts.
 
+## Skills
+
+A skill is something you want your AI to know every time, such as your tone of voice. You fill in a name, when to use it and the instructions, and can add links and files. Drafta turns that into a folder in the [Agent Skills](https://agentskills.io/specification) format.
+
+- An AI that supports WebMCP finds your skills by itself while you have Drafta open.
+- "Copy for AI" copies one, with its text files, to paste anywhere else.
+- "Download" gives you a zip of the folder, to install in any app that takes Agent Skills.
+
 ## Run it
 
     python3 -m http.server 8000
@@ -28,7 +36,7 @@ Then open http://localhost:8000.
 
 **Links, with any AI.** Press "Copy for AI", paste into a chat, and open the link you get back. It shows up as a suggestion you can use or dismiss. An AI can also write a link that adds a new draft. [llms.txt](llms.txt) explains the format, and [SKILL.md](SKILL.md) is the same thing as an installable skill.
 
-**WebMCP, with an AI in your browser.** The page offers three tools: `list_drafts`, `create_draft` and `suggest_edit`.
+**WebMCP, with an AI in your browser.** The page offers the tools `list_drafts`, `create_draft`, `suggest_edit`, `list_skills`, `read_skill` and `create_skill`.
 
 - **ChatGPT desktop app:** open Drafta in its built-in browser. [WebMCP is supported there](https://learn.chatgpt.com/docs/webmcp).
 - **Chrome:** turn on `chrome://flags/#enable-webmcp-testing`. To make it work without the flag, register the site for Chrome's WebMCP origin trial and add the token to `index.html`. You also need an agent that uses WebMCP.

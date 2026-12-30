@@ -10,6 +10,9 @@
 <link rel="modulepreload" href="store.js">
 <link rel="modulepreload" href="ai.js">
 <link rel="modulepreload" href="text.js">
+<link rel="modulepreload" href="dom.js">
+<link rel="modulepreload" href="skills.js">
+<link rel="modulepreload" href="skills-ui.js">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="platforms.css">
 </head>
@@ -19,7 +22,9 @@
     <h1>Drafta</h1>
     <button id="new" class="strong">New draft</button>
   </header>
-  <ul id="list"></ul>
+  <div id="sides" role="group" aria-label="Show"><button data-side="drafts">Drafts</button><button data-side="skills">Skills</button></div>
+  <ul id="list" class="drafts side-list"></ul>
+  <ul id="skill-list" class="skills side-list" hidden></ul>
   <button id="profile" aria-label="Your profile"><span class="avatar"></span><span id="profile-name"></span><small>Edit</small></button>
 </aside>
 
@@ -52,6 +57,7 @@
 </dialog>
 
 <main>
+  <div class="drafts">
   <div id="editor" hidden>
     <div id="platforms" role="group" aria-label="Platform"></div>
     <div id="types" role="group" aria-label="Post type" hidden></div>
@@ -71,10 +77,59 @@
     <section id="versions" aria-label="Versions"></section>
   </div>
 
-  <div id="empty">
+  <div id="empty" class="empty">
     <h2>No drafts yet</h2>
     <p>Write one here, or give your AI the <a href="llms.txt">instructions</a> to add one for you.</p>
     <button class="strong" id="first">New draft</button>
+  </div>
+  </div>
+
+  <div class="skills" hidden>
+  <div id="skill" hidden>
+    <div id="skill-fields">
+      <input id="skill-title" data-field="title" aria-label="Name" placeholder="Name, such as Tone of voice" maxlength="100" autocomplete="off">
+      <p class="hint">Saved as <code id="skill-name"></code></p>
+      <button id="outline">Start from a tone of voice outline</button>
+      <label for="skill-description">When to use it <output id="skill-length"></output></label>
+      <textarea id="skill-description" data-field="description" rows="2" placeholder="What it does, and when your AI should use it"></textarea>
+      <label for="skill-body">Instructions</label>
+      <textarea id="skill-body" data-field="body" rows="14" placeholder="What your AI should do. Plain text or Markdown."></textarea>
+    </div>
+
+    <h2>Links</h2>
+    <ul id="skill-links" class="rows" data-list="links"></ul>
+    <button id="add-link">Add link</button>
+
+    <h2>Files</h2>
+    <ul id="skill-files" class="rows" data-list="files"></ul>
+    <button id="write-file">Write a file</button>
+    <button id="add-files">Add files</button>
+    <input id="skill-upload" type="file" multiple hidden>
+
+    <details id="skill-more">
+      <summary>More settings</summary>
+      <label>License <input data-field="license" autocomplete="off"></label>
+      <label>Compatibility <input data-field="compatibility" autocomplete="off" placeholder="Only if it needs a certain app or tool"></label>
+      <label>Allowed tools <input data-field="tools" autocomplete="off" placeholder="Separated by spaces"></label>
+      <label>Metadata <textarea data-field="metadata" rows="2" placeholder="author: Your name"></textarea></label>
+    </details>
+    <details id="skill-preview"><summary>See SKILL.md</summary><pre></pre></details>
+
+    <p id="skill-status" role="status"></p>
+    <div class="bar">
+      <div>
+        <button id="copy-skill" class="strong" title="Copies the skill and its text files, to paste into any AI">Copy for AI</button>
+        <button id="download-skill" title="A zip file with the skill's folder">Download</button>
+      </div>
+      <button id="delete-skill" class="quiet" aria-label="Delete skill" title="Delete skill"><svg class="icon"><use href="#i-trash"/></svg></button>
+    </div>
+  </div>
+
+  <div id="no-skills" class="empty">
+    <h2>No skills yet</h2>
+    <p>A skill teaches your AI something once, such as your tone of voice. An AI in your browser can find it here, or you can copy it to any other.</p>
+    <button class="strong" id="first-skill">New skill</button>
+  </div>
   </div>
 </main>
 
