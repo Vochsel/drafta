@@ -1,8 +1,8 @@
 // Drafts live in this browser's localStorage and nowhere else.
-// { profile, images: { [id]: data URL }, folded: [names of closed folders], drafts: [draft] }
+// { profile, folded: [names of closed folders], drafts: [draft] }
 // draft: {
 //   id, updated, folder?,      a folder is only a name, and exists while a draft is in it
-//   platform, text, title, to, image,      the main version. image is an id in images
+//   platform, text, title, to, image,      the main version. image is an id, see getImage()
 //   variants: { [platform]: { field: change } },      only what differs from the main version, see content()
 //   versions: [{ id, saved, platform, text, title, to, image, variants }],
 //   suggestions: [{ id, platform?, title?, text?, note? }],
@@ -39,52 +39,95 @@ export const groupOf = platform => PLATFORMS[platform].group ?? platform
 export const FIELDS = ['text', 'title', 'to', 'image']
 const MERGED = ['text', 'title']
 
+let saved = null, cached = null // The stored text, and what it parses to.
+
+// The result is shared, so only change it inside update().
 export function load() {
-  const data = JSON.parse(localStorage.getItem(KEY)) ?? { profile: {}, drafts: [] }
-  data.images ??= {}
+  const stored = localStorage.getItem(KEY)
+  if (cached && stored === saved) return cached
+  const data = JSON.parse(stored) ?? { profile: {}, drafts: [] }
   data.folded ??= []
   for (const draft of data.drafts) {
     draft.variants ??= {}
     draft.versions ??= []
-    // Drafts once held their image themselves.
-    if (draft.image?.startsWith('data:')) draft.image = addImage(data, draft.image)
   }
-  return data
+  if (data.images || data.drafts.some(d => d.image?.startsWith('data:'))) moveImages(data, stored)
+  else saved = stored
+  return cached = data
 }
 
 // Always starts from what is stored, because another tab may have changed it.
 export function update(change) {
   const data = load()
+  cached = null // Stays so if anything below fails.
   const result = change(data)
-  dropUnusedImages(data)
   data.folded = data.folded.filter(name => folders(data).includes(name))
-  localStorage.setItem(KEY, JSON.stringify(data))
+  save(data)
+  cached = data
+  dropUnusedImages(data)
   dispatchEvent(new Event('drafta-change'))
   return result
+}
+
+function save(data) {
+  const text = JSON.stringify(data)
+  localStorage.setItem(KEY, text)
+  saved = text
+}
+
+// Each image has its own storage key, so that typing does not rewrite them all. Drafts, variations and versions share them.
+const IMAGE = 'drafta-image-'
+export const getImage = id => id ? localStorage.getItem(IMAGE + id) : null
+const imageIds = () => Object.keys(localStorage).filter(key => key.startsWith(IMAGE)).map(key => key.slice(IMAGE.length))
+
+export function addImage(url) {
+  const id = imageIds().find(known => getImage(known) === url) ?? newId()
+  localStorage.setItem(IMAGE + id, url)
+  return id
+}
+
+const imagesIn = draft => [draft, ...draft.versions].flatMap(({ image, variants }) =>
+  [image, ...Object.values(variants).map(variant => variant.image?.value)]).filter(Boolean)
+
+function dropUnusedImages(data) {
+  const used = new Set(data.drafts.flatMap(imagesIn))
+  for (const id of imageIds()) if (!used.has(id)) localStorage.removeItem(IMAGE + id)
+}
+
+// A copy of a draft that can be put back later, even once its images are gone.
+export function backup(draft) {
+  const copy = structuredClone(draft)
+  const images = imagesIn(copy).map(id => [id, getImage(id)])
+  return () => update(data => {
+    for (const [id, url] of images) if (url) localStorage.setItem(IMAGE + id, url)
+    data.drafts = [...data.drafts.filter(d => d.id !== copy.id), structuredClone(copy)]
+  })
+}
+
+// Images were once saved among the drafts. Those are removed first, as there may be no room for both.
+function moveImages(data, before) {
+  const images = data.images ?? {}
+  delete data.images
+  for (const draft of data.drafts) {
+    if (!draft.image?.startsWith('data:')) continue
+    const id = newId()
+    images[id] = draft.image
+    draft.image = id
+  }
+  try {
+    save(data)
+    for (const [id, url] of Object.entries(images)) localStorage.setItem(IMAGE + id, url)
+  } catch (error) {
+    for (const id of Object.keys(images)) localStorage.removeItem(IMAGE + id)
+    localStorage.setItem(KEY, before)
+    throw error
+  }
 }
 
 export const folders = data =>
   [...new Set(data.drafts.map(d => d.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
 
-const newId = () => crypto.getRandomValues(new Uint32Array(1))[0].toString(36)
-
-// Versions and variations share images, so each one is stored once.
-export function addImage(data, url) {
-  const known = Object.keys(data.images).find(id => data.images[id] === url)
-  const id = known ?? newId()
-  data.images[id] = url
-  return id
-}
-
-function dropUnusedImages(data) {
-  const used = new Set()
-  for (const draft of data.drafts)
-    for (const { image, variants } of [draft, ...draft.versions]) {
-      used.add(image)
-      for (const variant of Object.values(variants)) used.add(variant.image?.value)
-    }
-  for (const id of Object.keys(data.images)) if (!used.has(id)) delete data.images[id]
-}
+function newId() { return crypto.getRandomValues(new Uint32Array(1))[0].toString(36) }
 
 // What a platform shows. A variation follows the main version except for its own changes:
 // { value } replaces a field, and { base, text } is an edit of base, reapplied to the main text as that changes.
@@ -93,9 +136,17 @@ export function content(draft, platform = draft.platform) {
   for (const field of FIELDS) {
     const main = draft[field] ?? ''
     const own = platform === draft.platform ? undefined : draft.variants[platform]?.[field]
-    shown[field] = !own ? main : 'value' in own ? own.value : merge(own.base, main, own.text)
+    shown[field] = !own ? main : 'value' in own ? own.value : follow(own, main)
   }
   return shown
+}
+
+// Merging takes a while, and mostly nothing changed since the last time.
+const followed = new WeakMap()
+function follow(own, main) {
+  let last = followed.get(own)
+  if (last?.main !== main) followed.set(own, last = { main, text: merge(own.base, main, own.text) })
+  return last.text
 }
 
 export function setField(draft, platform, field, value) {

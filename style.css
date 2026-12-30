@@ -23,8 +23,8 @@ button.quiet { background: none; border-color: transparent; color: var(--dim); }
 :focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
 a { color: var(--link); }
 
-aside { border-right: 1px solid var(--line); padding: 16px 12px; height: 100vh; position: sticky; top: 0; overflow-y: auto; display: flex; flex-direction: column; }
-aside header { display: flex; justify-content: space-between; align-items: center; padding: 0 4px 12px; }
+aside { border-right: 1px solid var(--line); padding: 16px 12px; height: 100vh; height: 100dvh; position: sticky; top: 0; overflow-y: auto; display: flex; flex-direction: column; }
+aside header { display: flex; justify-content: space-between; align-items: center; margin-top: -16px; padding: 16px 4px 12px; position: sticky; top: -16px; background: var(--bg); z-index: 1; }
 h1 { font-size: 18px; margin: 0; }
 #list { list-style: none; margin: 0 0 12px; padding: 0; }
 #list button { width: 100%; text-align: left; background: none; border-color: transparent; padding: 8px 10px; }
@@ -49,7 +49,7 @@ h1 { font-size: 18px; margin: 0; }
 .drop { border-radius: 8px; outline: 2px dashed var(--link); }
 
 .avatar { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: light-dark(#cfd6dc, #48505a) center / cover; color: light-dark(#444, #ddd); font: 600 16px/1 system-ui, sans-serif; }
-#profile { position: sticky; bottom: 0; margin-top: auto; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; }
+#profile { position: sticky; bottom: 0; margin-top: auto; box-shadow: 0 6px 0 10px var(--bg); display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; }
 #profile .avatar { width: 28px; height: 28px; font-size: 13px; }
 #profile-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #profile small { margin-left: auto; color: var(--dim); }
@@ -71,6 +71,8 @@ dialog .photo .avatar { width: 72px; height: 72px; font-size: 28px; margin-right
 main { padding: 28px 20px 80px; min-width: 0; }
 #editor { max-width: 720px; margin: 0 auto; }
 #empty { text-align: center; color: var(--dim); margin-top: 20vh; }
+#empty h2 { margin: 0; font-size: 20px; color: var(--ink); }
+#empty p { margin: 8px 0 20px; }
 .bar { display: flex; max-width: 600px; margin: 0 auto; align-items: center; justify-content: space-between; gap: 8px; }
 .bar div { display: flex; flex-wrap: wrap; gap: 8px; }
 .bar .icon { width: 18px; height: 18px; display: block; }
@@ -134,8 +136,8 @@ del { background: var(--del); }
   .bar { align-items: start; }
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   aside { position: static; height: auto; padding: 10px 12px 8px; border-right: 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 10px; }
-  aside header { padding: 0 0 0 4px; }
-  #profile { position: static; margin: 0; padding: 0; border: 0; background: none; }
+  aside header { position: static; margin: 0; padding: 0 0 0 4px; }
+  #profile { box-shadow: none; position: static; margin: 0; padding: 0; border: 0; background: none; }
   #profile .avatar { width: 34px; height: 34px; }
   #profile-name, #profile small { display: none; }
   #list { grid-row: 2; grid-column: 1 / -1; margin: 8px 0 0; max-height: 24vh; overflow-y: auto; }

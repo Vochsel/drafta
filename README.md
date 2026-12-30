@@ -2,7 +2,7 @@
 
 Draft posts for X, LinkedIn, Facebook, Instagram (post, story, reel) and YouTube, and emails for Gmail and Outlook. You write inside a copy of the real thing, and work on drafts with your own AI.
 
-It is a static site with no build step, no login and no server. Drafts are kept in your browser's localStorage, so clearing site data deletes them. That holds about 5 MB, so images are scaled down before saving.
+It is a static site with no build step, no login and no server. Drafts are kept in your browser's localStorage, so clearing site data deletes them. That holds about 5 MB, so images are scaled down before saving. You can paste an image into a post or drop it on the page.
 
 ## Variations and versions
 
@@ -12,7 +12,7 @@ Every draft has a main version. The other platforms show the same thing until yo
 - Where both changed the same words, the variation's wording stays.
 - A variation that kept less than half of the words counts as a rewrite, and its text stops following.
 
-"Save version" keeps a copy of the draft with all its variations. Open one to compare it with the draft as it is now, or to restore it. Restoring first saves what it replaces.
+"Save version" (or Ctrl/Cmd+S) keeps a copy of the draft with all its variations. Open one to compare it with the draft as it is now, or to restore it. Restoring first saves what it replaces.
 
 ## Folders
 

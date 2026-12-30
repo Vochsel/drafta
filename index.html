@@ -7,6 +7,9 @@
 <meta name="description" content="Draft posts and emails as they will look on the platform, and work on them with your own AI.">
 <link rel="alternate" type="text/plain" href="llms.txt" title="Instructions for AI assistants">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23222'/><path d='M9 22l2-6 9-9 4 4-9 9z' fill='white'/></svg>">
+<link rel="modulepreload" href="store.js">
+<link rel="modulepreload" href="ai.js">
+<link rel="modulepreload" href="text.js">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="platforms.css">
 </head>
@@ -68,7 +71,11 @@
     <section id="versions" aria-label="Versions"></section>
   </div>
 
-  <p id="empty">No drafts yet. Start one, or ask your AI to: <a href="llms.txt">instructions for AI</a>.</p>
+  <div id="empty">
+    <h2>No drafts yet</h2>
+    <p>Write one here, or give your AI the <a href="llms.txt">instructions</a> to add one for you.</p>
+    <button class="strong" id="first">New draft</button>
+  </div>
 </main>
 
 <div id="toast" role="status" hidden><span></span><button hidden>Undo</button></div>

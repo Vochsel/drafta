@@ -1,5 +1,5 @@
 import {
-  load, update, createDraft, content, setField, addImage, folders, variations, differences, standsAlone, makeMain,
+  load, update, createDraft, content, setField, addImage, getImage, backup, folders, variations, differences, standsAlone, makeMain,
   saveVersion, restoreVersion, sameAs, PLATFORMS, GROUPS, FIELDS, groupOf,
 } from './store.js'
 import { openLink, promptFor, registerTools } from './ai.js'
@@ -31,14 +31,14 @@ const current = data => data.drafts.find(d => d.id === selected)
 const PROFILE = ['name', 'handle', 'headline']
 const edit = change => update(data => {
   const draft = current(data)
-  change(draft, data)
+  change(draft)
   draft.updated = Date.now()
 })
 
 function render() {
   const data = load()
-  const { drafts, profile, images } = data
-  drafts.sort((a, b) => b.updated - a.updated)
+  const { profile } = data
+  const drafts = data.drafts.toSorted((a, b) => b.updated - a.updated)
   if (!drafts.some(d => d.id === selected)) { selected = drafts[0]?.id; view = null }
   const draft = drafts.find(d => d.id === selected)
   view ??= draft?.platform
@@ -51,7 +51,7 @@ function render() {
   if (!draft) return
   const shown = content(draft, view)
   renderPlatforms(draft)
-  renderPost(shown, images[shown.image], profile)
+  renderPost(shown, getImage(shown.image), profile)
 
   $('#suggestions').replaceChildren(...draft.suggestions.map(s => {
     const card = el('div', { className: 'card' })
@@ -71,12 +71,17 @@ function render() {
     ...draft.versions.toReversed().map(version => renderVersion(draft, version)))
 }
 
+const heading = draft => (draft.title || draft.text).trim().split('\n')[0].slice(0, 100)
+const usedPlatforms = draft => [draft.platform, ...variations(draft)]
+let drawnList
+
 function renderList(data, drafts) {
   const item = draft => {
     const waiting = draft.suggestions.length
     const button = el('button', { onclick: () => select(draft.id), draggable: true },
-      el('strong', {}, (draft.title || draft.text).trim().split('\n')[0] || 'Empty draft'),
+      el('strong', {}, heading(draft) || 'Empty draft'),
       el('small', {}, ...platformIcons(draft), waiting ? `${waiting} suggestion${waiting > 1 ? 's' : ''}` : ''))
+    button.dataset.key = draft.id
     button.ondragstart = ({ dataTransfer }) => {
       dataTransfer.setData(DRAGGED, draft.id)
       dataTransfer.effectAllowed = 'move'
@@ -90,6 +95,7 @@ function renderList(data, drafts) {
     const toggle = el('button', { className: 'name', onclick: () => fold(name, !closed) },
       icon('i-down'), el('span', {}, name), el('small', {}, inside.length))
     toggle.setAttribute('aria-expanded', !closed)
+    toggle.dataset.key = 'folder ' + name
     const change = el('button', { className: 'change', title: 'Rename or remove folder', onclick: () => openFolder(name) }, icon('i-edit'))
     change.setAttribute('aria-label', `Rename or remove ${name}`)
     const node = el('li', { className: 'folder' }, el('div', {}, toggle, change))
@@ -99,11 +105,18 @@ function renderList(data, drafts) {
     if (!closed) node.append(el('ul', {}, ...inside.map(item)))
     return node
   }
-  $('#list').replaceChildren(...folders(data).map(folder), ...drafts.filter(d => !d.folder).map(item))
 
   const now = drafts.find(d => d.id === selected)?.folder ?? ''
   const option = (text, value) => el('option', { value, textContent: text, selected: value === now })
   $('#folder').replaceChildren(option('No folder', ''), ...folders(data).map(name => option(name, name)), el('hr'), option('New folder…', NEW))
+
+  // Rebuilt only when something in it changed, which typing mostly does not.
+  const drawn = JSON.stringify([selected, data.folded, drafts.map(d => [d.id, d.folder, heading(d), usedPlatforms(d), d.suggestions.length])])
+  if (drawn === drawnList) return
+  drawnList = drawn
+  const focused = $('#list').contains(document.activeElement) && document.activeElement.dataset.key
+  $('#list').replaceChildren(...folders(data).map(folder), ...drafts.filter(d => !d.folder).map(item))
+  if (focused) [...$('#list').querySelectorAll('button')].find(b => b.dataset.key === focused)?.focus()
 }
 
 const fold = (name, closed) => update(data => {
@@ -144,8 +157,7 @@ function openFolder(name) {
 
 // One icon for each platform the draft is adapted for, main one first.
 function platformIcons(draft) {
-  const platforms = [draft.platform, ...variations(draft)]
-  return [...new Set(platforms.map(groupOf))].map(group => el('span', { title: GROUPS[group].label }, icon('b-' + group)))
+  return [...new Set(usedPlatforms(draft).map(groupOf))].map(group => el('span', { title: GROUPS[group].label }, icon('b-' + group)))
 }
 
 function renderPlatforms(draft) {
@@ -297,6 +309,7 @@ function select(id, platform = null) {
   selected = id
   view = platform
   render()
+  $('#list [aria-current]')?.scrollIntoView({ block: 'nearest' })
 }
 
 let toastTimer
@@ -314,14 +327,10 @@ function toast(message, back) {
 
 // Remembers a draft as it is now. Calling the result puts it back, leaving other drafts alone.
 function undo() {
-  const { drafts, images } = load()
-  const draft = drafts.find(d => d.id === selected), platform = view
+  const id = selected, platform = view, putBack = backup(current(load()))
   return () => {
-    update(data => {
-      data.images = { ...images, ...data.images }
-      data.drafts = [...data.drafts.filter(d => d.id !== draft.id), draft]
-    })
-    select(draft.id, platform)
+    putBack()
+    select(id, platform)
   }
 }
 
@@ -364,17 +373,19 @@ const copy = async (text, message) => {
   catch { toast('The browser blocked copying') }
 }
 
-$('#new').onclick = () => {
-  selected = createDraft({ platform: view ?? undefined }).id
-  view = null
-  render()
+$('#new').onclick = $('#first').onclick = () => {
+  // An empty draft that is still around does the job.
+  const empty = load().drafts.find(d => isBlank(d) && !d.folder && !d.versions.length && !d.suggestions.length)
+  select(empty?.id ?? createDraft({ platform: view ?? undefined }).id)
   $('#post [data-field=text]').focus()
 }
+const isBlank = draft => !Object.keys(draft.variants).length && FIELDS.every(field => !draft[field])
+
 function show(platform) {
   view = platform
   const draft = current(load())
   // Nothing written yet, so this only picks what the draft is for.
-  if (!Object.keys(draft.variants).length && FIELDS.every(field => !draft[field])) edit(d => { d.platform = platform })
+  if (isBlank(draft)) edit(d => { d.platform = platform })
   else render()
 }
 $('#reset').onclick = () => {
@@ -387,17 +398,23 @@ $('#make-main').onclick = () => {
   edit(draft => makeMain(draft, view))
   toast(`${label(view)} is now the main version`, back)
 }
-$('#save-version').onclick = () => {
+const saveNow = () => {
   let saved
   update(data => { saved = saveVersion(current(data)) })
   toast(saved ? 'Version saved' : 'This version is already saved')
 }
+$('#save-version').onclick = saveNow
+addEventListener('keydown', event => {
+  if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 's') return
+  event.preventDefault()
+  if (selected && !$('dialog[open]')) saveNow()
+})
 $('#platforms').onclick = ({ target }) => {
   const group = target.closest('button')?.dataset.group
   if (!group || group === groupOf(view)) return
   // Opens the post type already in use, if there is one.
   const { platforms } = GROUPS[group], draft = current(load())
-  show([draft.platform, ...variations(draft)].find(p => platforms.includes(p)) ?? platforms[0])
+  show(usedPlatforms(draft).find(p => platforms.includes(p)) ?? platforms[0])
 }
 $('#types').onclick = ({ target }) => { if (target.dataset.platform) show(target.dataset.platform) }
 $('#platforms').append(...Object.entries(GROUPS).map(([group, { label }]) => {
@@ -458,16 +475,35 @@ $('#post').addEventListener('focusout', () => setTimeout(markCut))
 function pick(kind) {
   const file = $('#file')
   file.value = ''
-  file.onchange = async () => {
-    try {
-      const image = await shrink(file.files[0], kind === 'avatar' ? 128 : 1080)
-      if (kind === 'avatar') update(data => { data.profile.avatar = image })
-      else edit((draft, data) => setField(draft, view, 'image', addImage(data, image)))
-    } catch (error) {
-      toast(error.name === 'QuotaExceededError' ? FULL : 'That file could not be read as an image')
-    }
-  }
+  file.onchange = () => useImage(file.files[0], kind)
   file.click()
+}
+
+async function useImage(file, kind) {
+  try {
+    const image = await shrink(file, kind === 'avatar' ? 128 : 1080)
+    if (kind === 'avatar') update(data => { data.profile.avatar = image })
+    else edit(draft => setField(draft, view, 'image', addImage(image)))
+  } catch (error) {
+    toast(error.name === 'QuotaExceededError' ? FULL : 'That file could not be read as an image')
+  }
+}
+
+// An image can also be pasted, or dropped on the post.
+const imageIn = transfer => PLATFORMS[view].image && [...transfer.files].find(file => file.type.startsWith('image/'))
+$('#post').addEventListener('paste', event => {
+  const file = imageIn(event.clipboardData)
+  // Copied rich text can carry a picture of itself, so text wins.
+  if (!file || event.clipboardData.getData('text/plain')) return
+  event.preventDefault()
+  useImage(file, 'image')
+})
+$('main').ondragover = event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault() }
+$('main').ondrop = event => {
+  if (!event.dataTransfer.types.includes('Files')) return
+  event.preventDefault()
+  const file = selected && imageIn(event.dataTransfer)
+  if (file) useImage(file, 'image')
 }
 
 // localStorage holds about 5 MB, so images are scaled down before saving.
