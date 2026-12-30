@@ -1,7 +1,7 @@
 // Drafts live in this browser's localStorage and nowhere else.
-// { profile, images: { [id]: data URL }, drafts: [draft] }
+// { profile, images: { [id]: data URL }, folded: [names of closed folders], drafts: [draft] }
 // draft: {
-//   id, updated,
+//   id, updated, folder?,      a folder is only a name, and exists while a draft is in it
 //   platform, text, title, to, image,      the main version. image is an id in images
 //   variants: { [platform]: { field: change } },      only what differs from the main version, see content()
 //   versions: [{ id, saved, platform, text, title, to, image, variants }],
@@ -42,6 +42,7 @@ const MERGED = ['text', 'title']
 export function load() {
   const data = JSON.parse(localStorage.getItem(KEY)) ?? { profile: {}, drafts: [] }
   data.images ??= {}
+  data.folded ??= []
   for (const draft of data.drafts) {
     draft.variants ??= {}
     draft.versions ??= []
@@ -56,10 +57,14 @@ export function update(change) {
   const data = load()
   const result = change(data)
   dropUnusedImages(data)
+  data.folded = data.folded.filter(name => folders(data).includes(name))
   localStorage.setItem(KEY, JSON.stringify(data))
   dispatchEvent(new Event('drafta-change'))
   return result
 }
+
+export const folders = data =>
+  [...new Set(data.drafts.map(d => d.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
 
 const newId = () => crypto.getRandomValues(new Uint32Array(1))[0].toString(36)
 

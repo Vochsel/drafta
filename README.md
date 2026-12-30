@@ -14,6 +14,10 @@ Every draft has a main version. The other platforms show the same thing until yo
 
 "Save version" keeps a copy of the draft with all its variations. Open one to compare it with the draft as it is now, or to restore it. Restoring first saves what it replaces.
 
+## Folders
+
+Folders are optional. Use the folder button under a draft to put it in one, or drag drafts between folders in the sidebar. A folder disappears when its last draft leaves, and removing a folder keeps its drafts.
+
 ## Run it
 
     python3 -m http.server 8000

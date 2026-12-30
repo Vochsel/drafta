@@ -35,6 +35,19 @@ h1 { font-size: 18px; margin: 0; }
 #list small span { display: flex; }
 #list small .icon { width: 13px; height: 13px; }
 
+#list ul { list-style: none; margin: 0 0 6px; padding: 0 0 0 14px; }
+.folder > div { display: flex; border-radius: 8px; }
+#list .name { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; padding: 7px 8px; font-weight: 500; }
+.name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list .name small { margin: 0; font-weight: 400; }
+.name .icon { transition: rotate .15s; color: var(--dim); }
+.name[aria-expanded=false] .icon { rotate: -90deg; }
+.has-current > div { background: var(--panel); }
+#list .change { flex: none; width: auto; padding: 7px 9px; color: var(--dim); opacity: 0; }
+.folder > div:hover .change, #list .change:focus-visible { opacity: 1; }
+@media (hover: none) { #list .change { opacity: 1; } }
+.drop { border-radius: 8px; outline: 2px dashed var(--link); }
+
 .avatar { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: light-dark(#cfd6dc, #48505a) center / cover; color: light-dark(#444, #ddd); font: 600 16px/1 system-ui, sans-serif; }
 #profile { position: sticky; bottom: 0; margin-top: auto; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; }
 #profile .avatar { width: 28px; height: 28px; font-size: 13px; }
@@ -49,6 +62,8 @@ dialog p { margin: -10px 0 0; color: var(--dim); }
 dialog label { display: grid; gap: 6px; font-weight: 500; }
 dialog input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-weight: 400; }
 dialog input::placeholder { color: var(--dim); }
+dialog .actions { display: flex; gap: 8px; }
+dialog .actions :last-child { margin-left: auto; }
 dialog .photo { display: flex; align-items: center; gap: 8px; }
 dialog .photo .avatar { width: 72px; height: 72px; font-size: 28px; margin-right: 8px; }
 #profile-done { padding: 10px; }
@@ -58,11 +73,17 @@ main { padding: 28px 20px 80px; min-width: 0; }
 #empty { text-align: center; color: var(--dim); margin-top: 20vh; }
 .bar { display: flex; max-width: 600px; margin: 0 auto; align-items: center; justify-content: space-between; gap: 8px; }
 .bar div { display: flex; flex-wrap: wrap; gap: 8px; }
-.bar .icon { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bar .icon { width: 18px; height: 18px; display: block; }
 #delete { padding: 8px; }
+#move { position: relative; margin-left: auto; padding: 8px; border-radius: 8px; color: var(--dim); }
+#move:hover { color: var(--ink); }
+#move:focus-within { outline: 2px solid var(--link); }
+#move select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+#move option { color: CanvasText; background: Canvas; }
 #delete:hover { color: var(--bad); }
 
 .icon { width: 16px; height: 16px; flex: none; fill: currentColor; }
+.bar .icon, .i-down, .i-edit { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .b-linkedin { color: light-dark(#0a66c2, #4a9eed); }
 .b-facebook { color: #0866ff; }
 .b-instagram { color: light-dark(#e1306c, #f0568a); }

@@ -1,5 +1,5 @@
 import {
-  load, update, createDraft, content, setField, addImage, variations, differences, standsAlone, makeMain,
+  load, update, createDraft, content, setField, addImage, folders, variations, differences, standsAlone, makeMain,
   saveVersion, restoreVersion, sameAs, PLATFORMS, GROUPS, FIELDS, groupOf,
 } from './store.js'
 import { openLink, promptFor, registerTools } from './ai.js'
@@ -20,6 +20,8 @@ const icon = name => {
   return svg
 }
 
+const DRAGGED = 'application/x-drafta'
+const NEW = '/new'
 const FULL = 'Not saved: browser storage is full. Remove an image or an old draft.'
 let selected = null
 let view = null // The platform being shown, which may not be the draft's main one.
@@ -34,21 +36,14 @@ const edit = change => update(data => {
 })
 
 function render() {
-  const { drafts, profile, images } = load()
+  const data = load()
+  const { drafts, profile, images } = data
   drafts.sort((a, b) => b.updated - a.updated)
   if (!drafts.some(d => d.id === selected)) { selected = drafts[0]?.id; view = null }
   const draft = drafts.find(d => d.id === selected)
   view ??= draft?.platform
 
-  $('#list').replaceChildren(...drafts.map(d => {
-    const waiting = d.suggestions.length
-    const button = el('button', { onclick: () => select(d.id) },
-      el('strong', {}, (d.title || d.text).trim().split('\n')[0] || 'Empty draft'),
-      el('small', {}, ...platformIcons(d), waiting ? `${waiting} suggestion${waiting > 1 ? 's' : ''}` : ''))
-    if (d.id === selected) button.setAttribute('aria-current', 'true')
-    return el('li', {}, button)
-  }))
-
+  renderList(data, drafts)
   renderProfile(profile)
 
   $('#editor').hidden = !draft
@@ -74,6 +69,77 @@ function render() {
 
   $('#versions').replaceChildren(...draft.versions.length ? [el('h2', {}, 'Versions')] : [],
     ...draft.versions.toReversed().map(version => renderVersion(draft, version)))
+}
+
+function renderList(data, drafts) {
+  const item = draft => {
+    const waiting = draft.suggestions.length
+    const button = el('button', { onclick: () => select(draft.id), draggable: true },
+      el('strong', {}, (draft.title || draft.text).trim().split('\n')[0] || 'Empty draft'),
+      el('small', {}, ...platformIcons(draft), waiting ? `${waiting} suggestion${waiting > 1 ? 's' : ''}` : ''))
+    button.ondragstart = ({ dataTransfer }) => {
+      dataTransfer.setData(DRAGGED, draft.id)
+      dataTransfer.effectAllowed = 'move'
+    }
+    if (draft.id === selected) button.setAttribute('aria-current', 'true')
+    return el('li', {}, button)
+  }
+  const folder = name => {
+    const inside = drafts.filter(d => d.folder === name)
+    const closed = data.folded.includes(name)
+    const toggle = el('button', { className: 'name', onclick: () => fold(name, !closed) },
+      icon('i-down'), el('span', {}, name), el('small', {}, inside.length))
+    toggle.setAttribute('aria-expanded', !closed)
+    const change = el('button', { className: 'change', title: 'Rename or remove folder', onclick: () => openFolder(name) }, icon('i-edit'))
+    change.setAttribute('aria-label', `Rename or remove ${name}`)
+    const node = el('li', { className: 'folder' }, el('div', {}, toggle, change))
+    // A closed folder still shows that the open draft is in it.
+    node.classList.toggle('has-current', closed && inside.some(d => d.id === selected))
+    node.dataset.folder = name
+    if (!closed) node.append(el('ul', {}, ...inside.map(item)))
+    return node
+  }
+  $('#list').replaceChildren(...folders(data).map(folder), ...drafts.filter(d => !d.folder).map(item))
+
+  const now = drafts.find(d => d.id === selected)?.folder ?? ''
+  const option = (text, value) => el('option', { value, textContent: text, selected: value === now })
+  $('#folder').replaceChildren(option('No folder', ''), ...folders(data).map(name => option(name, name)), el('hr'), option('New folder…', NEW))
+}
+
+const fold = (name, closed) => update(data => {
+  data.folded = data.folded.filter(n => n !== name)
+  if (closed) data.folded.push(name)
+})
+
+// Changes which folder some drafts are in, without counting as an edit of them.
+function move(ids, name) {
+  const before = new Map(load().drafts.map(d => [d.id, d.folder]))
+  const put = folderOf => update(data => {
+    for (const draft of data.drafts) if (ids.includes(draft.id)) draft.folder = folderOf(draft) || undefined
+  })
+  put(() => name)
+  return () => put(draft => before.get(draft.id))
+}
+
+// Names a new folder for the selected draft, or changes the one given.
+function openFolder(name) {
+  $('#folder-title').textContent = name ? 'Folder' : 'New folder'
+  $('#folder-save').textContent = name ? 'Rename' : 'Create'
+  $('#folder-remove').hidden = !name
+  const input = $('#folder-name'), dialog = $('#folder-dialog')
+  input.value = name ?? ''
+  const inside = () => name ? load().drafts.filter(d => d.folder === name).map(d => d.id) : [selected]
+  dialog.returnValue = ''
+  dialog.onclose = () => {
+    if (dialog.returnValue === 'save' && input.value.trim()) {
+      const closed = load().folded.includes(name)
+      move(inside(), input.value.trim())
+      if (closed) fold(input.value.trim(), true)
+    } else if (dialog.returnValue === 'remove') toast('Folder removed. Its drafts are still here.', move(inside(), ''))
+    else render()
+  }
+  dialog.showModal()
+  input.select()
 }
 
 // One icon for each platform the draft is adapted for, main one first.
@@ -354,6 +420,34 @@ for (const area of [$('#post'), $('#profile-dialog')]) {
   area.addEventListener('input', typed)
   area.addEventListener('click', clicked)
 }
+$('#folder').onchange = ({ target }) => {
+  if (target.value === NEW) openFolder()
+  else move([selected], target.value)
+}
+
+$('#folder-cancel').onclick = () => $('#folder-dialog').close()
+
+// Dropping a draft on a folder, or on anything in it, moves it there. Anywhere else in the sidebar takes it out.
+const sidebar = $('aside')
+const dropMark = folder => {
+  for (const node of sidebar.querySelectorAll('.drop')) node.classList.remove('drop')
+  folder?.classList.add('drop')
+}
+sidebar.ondragover = event => {
+  if (!event.dataTransfer.types.includes(DRAGGED)) return
+  event.preventDefault()
+  dropMark(event.target.closest('.folder') ?? $('#list'))
+}
+sidebar.ondragleave = ({ relatedTarget }) => { if (!sidebar.contains(relatedTarget)) dropMark() }
+sidebar.ondragend = () => dropMark()
+sidebar.ondrop = event => {
+  const id = event.dataTransfer.getData(DRAGGED)
+  if (!id) return
+  event.preventDefault()
+  dropMark()
+  move([id], event.target.closest('.folder')?.dataset.folder)
+}
+
 $('#profile').onclick = () => openProfile(false)
 $('#remove-photo').onclick = () => update(data => { delete data.profile.avatar })
 // Closing it any way counts as an answer, so it only opens by itself once.

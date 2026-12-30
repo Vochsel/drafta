@@ -36,6 +36,18 @@
   </form>
 </dialog>
 
+<dialog id="folder-dialog" aria-labelledby="folder-title">
+  <form method="dialog">
+    <h2 id="folder-title"></h2>
+    <label>Name <input id="folder-name" maxlength="60" autocomplete="off" autofocus></label>
+    <div class="actions">
+      <button id="folder-save" class="strong" value="save"></button>
+      <button id="folder-remove" class="quiet" value="remove">Remove folder</button>
+      <button type="button" class="quiet" id="folder-cancel">Cancel</button>
+    </div>
+  </form>
+</dialog>
+
 <main>
   <div id="editor" hidden>
     <div id="platforms" role="group" aria-label="Platform"></div>
@@ -49,6 +61,7 @@
         <button id="image">Add image</button>
         <button id="save-version">Save version</button>
       </div>
+      <label id="move" title="Move to a folder"><svg class="icon"><use href="#i-folder"/></svg><select id="folder" aria-label="Folder"></select></label>
       <button id="delete" class="quiet" aria-label="Delete draft" title="Delete draft"><svg class="icon"><use href="#i-trash"/></svg></button>
     </div>
     <section id="suggestions" aria-label="Suggestions"></section>
@@ -94,6 +107,8 @@
 <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.500" y="4.500" width="17" height="15" rx="2"/><path d="M5 17l4.500-5 3 3 2.500-2.500 4 4.500"/></symbol>
 <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 6.500h14M9.500 6V4h5v2M6.500 6.500l1 14h9l1-14M10 10.500v6M14 10.500v6"/></symbol>
 <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 19L9 5l5 14M5.800 14.500h6.400M16 19h5"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.500 6.500a1.500 1.500 0 011.500-1.500h4.500l2.500 3H19a1.500 1.500 0 011.500 1.500v8A1.500 1.500 0 0119 19H5a1.500 1.500 0 01-1.500-1.500z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M5 19l1-4L16.500 4.500l3 3L9 18z"/></symbol>
 <symbol id="i-down" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol></svg>
 
 <template id="t-x">
