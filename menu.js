@@ -1,5 +1,5 @@
 // Drafta's own menus, for choosing something or for a right-click.
-// An item is { label, icon, checked, danger, run }, or { label, items } for a menu inside it, or null for a line.
+// An item is { label, icon, checked, danger, run }, or the same with stay to tick several, or { label, items } for a menu inside it, or null for a line.
 import { $, el, icon } from './dom.js'
 import { play } from './juice.js'
 
@@ -44,10 +44,16 @@ function fillMenu(items, title) {
       event.stopPropagation()
       if (item.items) { play('tap'); return fillMenu(item.items, item.label) }
       play('tap')
+      if (item.stay) {
+        item.checked = !item.checked
+        button.setAttribute('aria-checked', item.checked)
+        button.querySelector('.icon').replaceWith(icon(item.checked ? 'i-check' : 'i-none'))
+        return item.run(item.checked)
+      }
       menu.hidePopover()
       item.run()
     } }, some ? icon(item.checked ? 'i-check' : 'i-none') : '', item.icon ? icon(item.icon) : '', el('span', {}, item.label), item.items ? icon('i-next') : '')
-    button.setAttribute('role', item.checked === undefined ? 'menuitem' : 'menuitemradio')
+    button.setAttribute('role', item.checked === undefined ? 'menuitem' : item.stay ? 'menuitemcheckbox' : 'menuitemradio')
     if (item.checked !== undefined) button.setAttribute('aria-checked', item.checked)
     if (item.items) button.setAttribute('aria-haspopup', 'menu')
     return button

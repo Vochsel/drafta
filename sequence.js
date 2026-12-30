@@ -25,6 +25,7 @@ export function join(drafts, draft, other, place = Infinity) {
   // A new sequence keeps nothing of the one the draft was in.
   arrange(steps)
   draft.folder = other.folder
+  draft.rank = other.rank
 }
 
 export function leave(draft) {

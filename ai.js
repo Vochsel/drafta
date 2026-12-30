@@ -1,5 +1,5 @@
 // The two ways an AI reaches Drafta: links it writes, and WebMCP tools it calls.
-import { load, createDraft, suggestEdit, content, variations, about, MAIN, PLATFORMS } from './store.js'
+import { load, createDraft, suggestEdit, content, variations, about, MAIN, PLATFORMS, GROUPS } from './store.js'
 import { sequence, previous } from './sequence.js'
 import { fileOf, dataUrl } from './files.js'
 import { kindOf } from './media.js'
@@ -73,6 +73,7 @@ const draftShape = object({
   id: string('Draft id'),
   name: string('What the user calls this draft. It is not part of the post.'),
   postDate: string('When the user plans to post it, in their own time zone, such as 2027-01-05 or 2027-01-05T09:00. Drafta itself never posts.'),
+  platforms: { type: 'array', items: { type: 'string', enum: Object.keys(GROUPS) }, description: 'The platforms the user picked to post this on. Left out when they did not pick any in particular.' },
   after: string('Id of the draft this one follows up, when it is part of a sequence'),
   ...shown,
   platform: { ...platform, description: 'What the draft was started for, if anything in particular' },
@@ -89,7 +90,7 @@ function describe(draft) {
     const { count, limit } = about(platform ?? MAIN)
     return { platform, title: title || undefined, to: to || undefined, text, length: count(text), limit, hasImage: kindOf(image) === 'image', hasVideo: kindOf(image) === 'video' }
   }
-  return JSON.parse(JSON.stringify({ id: draft.id, name: draft.name?.trim() || undefined, postDate: draft.date, after: previous(load().drafts, draft)?.id, ...describeAs(draft.platform, MAIN), variations: variations(draft).map(p => describeAs(p)) }))
+  return JSON.parse(JSON.stringify({ id: draft.id, name: draft.name?.trim() || undefined, postDate: draft.date, platforms: draft.platforms, after: previous(load().drafts, draft)?.id, ...describeAs(draft.platform, MAIN), variations: variations(draft).map(p => describeAs(p)) }))
 }
 
 const skillShape = object({

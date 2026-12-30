@@ -63,6 +63,9 @@ const move = (node, frames, options) => still.matches ? null : node?.animate(fra
 export const enter = (node, { x = 0, y = 10, delay = 0 } = {}) =>
   move(node, [{ opacity: 0, translate: `${x}px ${y}px` }, { opacity: 1, translate: '0 0' }], { duration: 260, delay, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'backwards' })
 
+// From where it was to where it is now.
+export const slide = (node, from) => move(node, [{ translate: `0 ${from}px` }, { translate: '0 0' }], { duration: 240, easing: 'cubic-bezier(.2, .8, .2, 1)' })
+
 export const pop = node => move(node, [{ scale: .8 }, { scale: 1 }], { duration: 420, easing: SPRING })
 
 export const shake = node =>

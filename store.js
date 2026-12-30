@@ -1,5 +1,5 @@
 // Drafts live in this browser's localStorage and nowhere else.
-// { profile, folded: [names of closed folders], drafts: [draft], skills: [see skills.js] }
+// { profile, folded: [names of closed folders], order: [names of folders], platforms: [groups for new drafts], drafts: [draft], skills: [see skills.js] }
 // draft: {
 //   id, updated, name?,      only for the user, not part of the post
 //   folder?,      a folder is only a name, and exists while a draft is in it
@@ -7,6 +7,8 @@
 //   rich?,        the main text with its formatting, see rich.js
 //   date?,        when the user plans to post it, see dates.js
 //   series?, step?,      which sequence it is in and where, see sequence.js
+//   rank,         its place in the list, see order.js
+//   platforms?: [group],      the platforms the user picked for it. Without, all of them show
 //   platform?,    what the draft was started for, if anything
 //   variants: { [platform]: { field: change } },      only what differs from the main version, see content()
 //   versions: [{ id, saved, platform, text, rich, title, to, image, variants }],
@@ -17,6 +19,7 @@
 import { merge, isRewrite, newId } from './text.js'
 import { openFiles } from './files.js'
 import { record } from './history.js'
+import { rankNew, topRank } from './order.js'
 import { sequence, join, nextDate } from './sequence.js'
 
 const KEY = 'drafta'
@@ -72,6 +75,7 @@ export function load() {
     for (const draft of data.drafts) for (const s of draft.suggestions) if (s.platform === draft.platform) delete s.platform
     data.mainFirst = true
   }
+  rankNew(data.drafts)
   if (data.images || data.drafts.some(d => d.image?.startsWith('data:'))) moveImages(data, stored)
   else saved = stored
   return cached = data
@@ -81,13 +85,13 @@ export function load() {
 // Changes to drafts and skills can be undone, unless quiet. Those with the same key soon after each other count as one.
 export function update(change, { key, quiet } = {}) {
   const data = load()
-  const before = quiet ? null : pieces ?? cut(data)
+  const before = quiet ? null : pieces ?? cut(data), order = JSON.stringify(data.order)
   cached = null // Stays so if anything below fails.
   const result = change(data)
   data.folded = data.folded.filter(name => folders(data).includes(name))
   save(data)
   cached = data
-  if (before) remember(before, pieces, key)
+  if (before) remember(before, pieces, key, order, JSON.stringify(data.order))
   dispatchEvent(new Event('drafta-change'))
   return result
 }
@@ -106,19 +110,21 @@ function save(data) {
   pieces = now
 }
 
-function remember(before, after, key) {
+function remember(before, after, key, orderBefore, orderAfter) {
   const changed = LISTS.flatMap(list => [...new Set([...before[list].keys(), ...after[list].keys()])]
     .filter(id => before[list].get(id) !== after[list].get(id))
     .map(id => ({ list, id, was: before[list].get(id), is: after[list].get(id) })))
-  if (!changed.length) return
-  const put = side => () => update(data => {
+  const moved = orderBefore !== orderAfter
+  if (!changed.length && !moved) return
+  const put = (side, order) => () => update(data => {
+    if (moved) data.order = order && JSON.parse(order)
     for (const { list, id, [side]: text } of changed) {
       data[list] = data[list].filter(item => item.id !== id)
       if (!text) continue
       data[list].push(JSON.parse(text))
     }
   }, { quiet: true })
-  record({ undo: put('was'), redo: put('is'), key: key && `${changed.map(c => c.id)} ${key}` })
+  record({ undo: put('was', orderBefore), redo: put('is', orderAfter), key: key && `${changed.map(c => c.id)} ${key}` })
 }
 
 const filesIn = item => (item.files
@@ -153,8 +159,12 @@ function moveImages(data, before) {
   }
 }
 
-export const folders = data =>
-  [...new Set(data.drafts.map(d => d.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+// In the user's order. Those that were never moved come last, by name.
+export function folders(data) {
+  const place = name => (data.order?.indexOf(name) + 1 || Infinity)
+  return [...new Set(data.drafts.map(d => d.folder).filter(Boolean))]
+    .sort((a, b) => place(a) - place(b) || a.localeCompare(b, undefined, { numeric: true }))
+}
 
 export { newId }
 
@@ -197,6 +207,12 @@ export function differences(draft, platform) {
   const main = content(draft), shown = content(draft, platform)
   const { title, to, image } = PLATFORMS[platform]
   return FIELDS.filter(field => ({ text: true, title, to, image })[field] && main[field] !== shown[field])
+}
+
+// Adds a platform to those picked for a draft, when it has something for it.
+export function include(draft, platform) {
+  const group = groupOf(platform)
+  if (draft.platforms && PLATFORMS[platform] && !draft.platforms.includes(group)) draft.platforms = [...draft.platforms, group]
 }
 
 export const variations = draft =>
@@ -280,7 +296,9 @@ export function createDraft({ platform, after, ...values } = {}) {
     const draft = {
       id: newId(), platform, text: '', ...fields, updated: Date.now(),
       variants: {}, versions: [], suggestions: note ? [{ id: newId(), note }] : [],
+      rank: topRank(data.drafts), platforms: before ? before.platforms : data.platforms,
     }
+    include(draft, platform)
     if (before) {
       draft.date = nextDate(data.drafts, before)
       join(data.drafts, draft, before, sequence(data.drafts, before).indexOf(before) + 1)

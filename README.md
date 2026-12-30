@@ -45,7 +45,13 @@ The Draft tab holds the main version of a draft. Every platform shows the same t
 
 "Save version" (or Ctrl/Cmd+S) keeps a copy of the draft with all its variations. Open one to compare it with the draft as it is now, or to restore it. Restoring first saves what it replaces.
 
-## Folders
+## Platforms
+
+The button at the end of the top bar picks which platforms a draft is for. Only those keep a tab, whether or not they have changes of their own, and the list shows their icons. New drafts start with what you picked last. Taking one away keeps its changes, for when you pick it again.
+
+## Order and folders
+
+Drag drafts and folders in the sidebar into any order. New drafts go on top, and nothing moves by itself. With the keyboard, Alt and the up and down arrows move the focused one. Dropping a draft between the steps of a sequence adds it there.
 
 Folders are optional. Use the folder button beside a draft's name to put it in one, or drag drafts between folders in the sidebar. A folder disappears when its last draft leaves, and removing a folder keeps its drafts.
 

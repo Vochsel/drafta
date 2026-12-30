@@ -111,6 +111,13 @@ h1 .mascot { width: 32px; height: 32px; }
 }
 .drop { border-radius: 10px; outline: 2px solid var(--link); outline-offset: 1px; background: color-mix(in oklab, var(--link), transparent 92%); }
 
+/* Where a dragged draft or folder would go. */
+#list li { position: relative; }
+#list :is(.above, .below)::after { content: ""; position: absolute; z-index: 2; left: 8px; right: 8px; height: 3px; border-radius: 2px; background: var(--link); pointer-events: none; }
+#list .above::after { top: -2.500px; }
+#list .below::after { bottom: -2.500px; }
+#list ul :is(.above, .below)::after { left: 32px; }
+
 .avatar { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: light-dark(#cfd6dc, #48505a) center / cover; color: light-dark(#444, #ddd); font: 600 16px/1 system-ui, sans-serif; }
 #me { position: sticky; bottom: 0; margin-top: auto; display: flex; gap: 6px; background: var(--panel); box-shadow: 0 6px 0 10px var(--panel); }
 #colors { flex: none; display: grid; place-items: center; width: 46px; padding: 0; border-color: transparent; background: var(--bg); color: var(--dim); }
@@ -203,7 +210,7 @@ button:has(> .line) { display: inline-flex; align-items: center; gap: 7px; }
 #sequence li:first-child.before::after { left: -4px; }
 
 .icon { width: 16px; height: 16px; flex: none; fill: currentColor; }
-.line, .i-down, .i-plus, .i-edit, .i-doc { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.line, .i-down, .i-plus, .i-tune, .i-edit, .i-doc { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .b-linkedin { color: light-dark(#0a66c2, #4a9eed); }
 .b-facebook { color: #0866ff; }
 .b-instagram { color: light-dark(#e1306c, #f0568a); }
@@ -214,6 +221,9 @@ button:has(> .line) { display: inline-flex; align-items: center; gap: 7px; }
 #platforms { display: flex; justify-content: space-between; gap: 2px; margin-bottom: 14px; padding: 5px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
 #platforms button { display: flex; flex: 1 0 auto; justify-content: center; align-items: center; gap: 6px; padding: 8px 8px; border-color: transparent; background: none; font-size: 14px; font-weight: 700; }
 #platforms button:hover { background: var(--bg); }
+#platforms [hidden] { display: none; }
+#platforms #pick-platforms { flex: none; padding: 8px 10px; color: var(--dim); }
+#pick-platforms:is(:hover, [aria-expanded=true]) { color: var(--ink); }
 #platforms button[aria-pressed=true] { background: var(--tint); }
 #types, #sides { display: flex; width: fit-content; margin: 0 auto 14px; padding: 4px; border-radius: 14px; background: var(--panel); }
 #types { border: 1px solid var(--line); }
@@ -470,6 +480,10 @@ h1 .mascot { cursor: pointer; }
   #platforms button:not([aria-pressed=true]) span { position: absolute; left: 0; width: 1px; overflow: hidden; clip-path: inset(50%); }
   #platforms .icon { width: 20px; height: 20px; }
   #platforms .own::after { position: absolute; top: 4px; right: 4px; }
+}
+/* A few picked ones do have room. */
+@container (min-width: 561px) {
+  #platforms.few button[data-group] span { position: static; width: auto; clip-path: none; }
 }
 @container (max-width: 560px) {
   #platforms { gap: 0; padding: 4px; }

@@ -1,8 +1,9 @@
 import {
   load, update, createDraft, content, setField, folders, ready, variations, differences, standsAlone, makeMain, newId,
-  saveVersion, restoreVersion, sameAs, about, MAIN, PLATFORMS, GROUPS, FIELDS, groupOf,
+  saveVersion, restoreVersion, sameAs, about, MAIN, PLATFORMS, GROUPS, FIELDS, groupOf, include,
 } from './store.js'
 import { openLink, promptFor, registerTools } from './ai.js'
+import { ordered, put, beside, after, first } from './order.js'
 import { sequence, join, leave, together, daysBetween } from './sequence.js'
 import { diff } from './text.js'
 import { undo, redo, undoNext, setPlace } from './history.js'
@@ -12,7 +13,7 @@ import { $, el, icon, fill, toast, copy, FULL } from './dom.js'
 import { kindOf, drawMedia, togglePlay, stopHidden, shrink, takeMedia, mediaIn, mediaActions, downloadAll, downloadText } from './media.js'
 import { drawPost, renderAvatars, PROFILE } from './preview.js'
 import { renderWrite, onWrite, focusWrite, htmlOf } from './write.js'
-import { play, enter, pop, shake, hop, glide, confetti, tick, reveal, soundOn, setSound } from './juice.js'
+import { play, enter, slide, pop, shake, hop, glide, confetti, tick, reveal, soundOn, setSound } from './juice.js'
 import { renderSkills, newSkill, selectedSkill, pickSkill } from './skills-ui.js'
 import { renderBoard, placeDraft, placed, onOpen, DRAGGED } from './board.js'
 
@@ -39,12 +40,12 @@ function render() {
   for (const node of document.querySelectorAll('.drafts, .board, .skills')) node.hidden = !node.classList.contains(side)
   if (side === 'skills') return renderSkills()
 
-  const drafts = data.drafts.toSorted((a, b) => b.updated - a.updated)
-  if (!drafts.some(d => d.id === selected)) { selected = drafts[0]?.id; view = null }
+  const drafts = ordered(data.drafts)
+  if (!drafts.some(d => d.id === selected)) { selected = lastChanged(drafts)[0]?.id; view = null }
   const draft = drafts.find(d => d.id === selected)
   view ??= draft && isEmpty(draft) ? variations(draft)[0] ?? MAIN : MAIN
 
-  renderList(data, together(drafts))
+  renderList(data, drafts)
   if (side === 'board') return renderBoard()
 
   $('#editor').hidden = !draft
@@ -102,6 +103,8 @@ function render() {
   $('#versions').replaceChildren(...draft.versions.toReversed().map(version => renderVersion(draft, version)))
 }
 
+const lastChanged = drafts => drafts.toSorted((a, b) => b.updated - a.updated)
+
 // The first line stands in for a name until the user gives one.
 const firstLine = draft => {
   const { title, text } = content(draft, isEmpty(draft) ? variations(draft)[0] : MAIN)
@@ -112,7 +115,7 @@ const isEmpty = draft => !draft.title && !draft.text
 const heading = draft => draft.name?.trim() || firstLine(draft)
 const nameFor = (draft, step) => heading(draft) || (step > 0 ? 'Empty follow-up' : 'Empty draft')
 const usedPlatforms = draft => [...new Set([draft.platform, ...variations(draft)])].filter(Boolean)
-let drawnList, listed, shownPlace, wasOver = false
+let drawnList, drawnCount, listed, shownPlace, wasOver = false
 
 function renderList(data, drafts) {
   // Beside the board, the list is for putting drafts on it.
@@ -147,6 +150,12 @@ function renderList(data, drafts) {
       icon('i-down'), el('span', {}, name), el('small', {}, inside.length))
     toggle.setAttribute('aria-expanded', !closed)
     toggle.dataset.key = 'folder ' + name
+    toggle.draggable = true
+    toggle.ondragstart = ({ dataTransfer }) => {
+      dragged = { folder: name }
+      dataTransfer.setData(FOLDER, name)
+      dataTransfer.effectAllowed = 'move'
+    }
     const change = el('button', { className: 'change', title: 'Rename or remove folder', onclick: () => openFolder(name) }, icon('i-edit'))
     change.setAttribute('aria-label', `Rename or remove ${name}`)
     const node = el('li', { className: 'folder' }, el('div', {}, toggle, change))
@@ -158,13 +167,21 @@ function renderList(data, drafts) {
   }
 
   // Rebuilt only when something in it changed, which typing mostly does not.
-  const drawn = JSON.stringify([selected, onBoard && [...onBoard], data.folded, drafts.map(d => [d.id, d.folder, d.date, d.series, heading(d), usedPlatforms(d), d.suggestions.length])])
+  const drawn = JSON.stringify([selected, onBoard && [...onBoard], data.folded, folders(data), drafts.map(d => [d.id, d.folder, d.date, d.series, heading(d), iconsFor(d), d.suggestions.length])])
   if (drawn === drawnList) return
   drawnList = drawn
   const focused = $('#list').contains(document.activeElement) && document.activeElement.dataset.key
+  // Rows that change places slide there.
+  const rows = () => [...$('#list').querySelectorAll('[data-key]')], places = rows().map(b => b.dataset.key).join()
+  const were = drafts.length === drawnCount && new Map(rows().map(b => [b.dataset.key, b.offsetTop]))
+  drawnCount = drafts.length
   $('#list').replaceChildren(...folders(data).map(folder), ...drafts.filter(d => !d.folder).map(item))
   $('#list > .folder + li:not(.folder)')?.classList.add('loose')
-  const keys = [...$('#list').querySelectorAll('[data-key]')]
+  const keys = rows()
+  if (were && keys.map(b => b.dataset.key).join() !== places) for (const b of keys) {
+    const by = were.get(b.dataset.key) - b.offsetTop
+    if (by) slide(b, by)
+  }
   if (listed) keys.filter(b => !listed.has(b.dataset.key)).forEach((b, i) => enter(b, { x: -10, y: 0, delay: Math.min(i, 8) * 25 }))
   listed = new Set(keys.map(b => b.dataset.key))
   if (focused) [...$('#list').querySelectorAll('button')].find(b => b.dataset.key === focused)?.focus()
@@ -176,9 +193,11 @@ const fold = (name, closed) => update(data => {
 })
 
 // Changes which folder some drafts are in, without counting as an edit of them.
-function move(ids, name) {
+function move(ids, name, was) {
   const back = undoNext()
   update(data => {
+    // A new name keeps the folder's place.
+    if (was && data.order && !data.order.includes(name)) data.order = data.order.map(n => n === was ? name : n)
     // A sequence stays together.
     const moved = data.drafts.filter(d => ids.includes(d.id)).flatMap(d => sequence(data.drafts, d))
     for (const draft of moved) draft.folder = name || undefined
@@ -253,7 +272,7 @@ function takeOut(id) {
 
 function sequenceItems(draft) {
   const drafts = load().drafts, steps = sequence(drafts, draft), at = steps.indexOf(draft)
-  const others = together(drafts.toSorted((a, b) => b.updated - a.updated)).filter(d => !steps.includes(d) && sequence(drafts, d)[0] === d)
+  const others = together(lastChanged(drafts)).filter(d => !steps.includes(d) && sequence(drafts, d)[0] === d)
   return [
     { label: 'Add follow-up', icon: 'i-follow', run: () => followUp(draft.id) },
     ...steps.length > 1 ? [
@@ -265,6 +284,7 @@ function sequenceItems(draft) {
 }
 
 const startDrag = ({ dataTransfer }, id) => {
+  dragged = { draft: id }
   dataTransfer.setData(DRAGGED, id)
   dataTransfer.effectAllowed = 'move'
 }
@@ -281,7 +301,7 @@ function openFolder(name, id) {
   dialog.onclose = () => {
     if (dialog.returnValue === 'save' && input.value.trim()) {
       const closed = load().folded.includes(name)
-      move(inside(), input.value.trim())
+      move(inside(), input.value.trim(), name)
       if (closed) fold(input.value.trim(), true)
     } else if (dialog.returnValue === 'remove') removeFolder(name)
     else render()
@@ -293,11 +313,19 @@ function openFolder(name, id) {
 const removeFolder = name =>
   toast('Folder removed. Its drafts are still here.', move(load().drafts.filter(d => d.folder === name).map(d => d.id), ''))
 
-// One icon for each platform the draft is adapted for, the one it was started for first.
+// One icon for each platform the user picked for the draft, or else that it is adapted for, the one it was started for first.
+const iconsFor = draft => {
+  const used = usedPlatforms(draft).map(groupOf), picked = draft.platforms
+  return [...new Set(picked ? [...used, ...Object.keys(GROUPS)].filter(g => picked.includes(g)) : used)]
+}
 function platformIcons(draft) {
-  return [...new Set(usedPlatforms(draft).map(groupOf))].map(group => el('span', { title: GROUPS[group].label }, icon('b-' + group)))
+  const groups = iconsFor(draft), most = 4
+  const icons = groups.slice(0, groups.length > most ? most - 1 : most).map(group => el('span', { title: GROUPS[group].label }, icon('b-' + group)))
+  const rest = groups.slice(icons.length)
+  return rest.length ? [...icons, el('span', { title: rest.map(g => GROUPS[g].label).join(', ') }, `+${rest.length}`)] : icons
 }
 
+const tabsFor = draft => [MAIN, ...Object.keys(GROUPS)].filter(g => g === MAIN || g === groupOf(view) || !draft.platforms || draft.platforms.includes(g))
 function renderPlatforms(draft) {
   const own = variations(draft)
   const mark = (button, pressed, platforms) => {
@@ -307,7 +335,13 @@ function renderPlatforms(draft) {
     button.title = changed ? `${button.textContent}: has its own changes` : button.textContent
   }
   const platforms = GROUPS[groupOf(view)]?.platforms ?? []
-  for (const button of $('#platforms').children) mark(button, button.dataset.group === groupOf(view), GROUPS[button.dataset.group]?.platforms ?? [])
+  // The open tab always shows, even if it wasn't picked.
+  const tabs = tabsFor(draft)
+  for (const button of $('#platforms').querySelectorAll('[data-group]')) {
+    button.hidden = !tabs.includes(button.dataset.group)
+    mark(button, button.dataset.group === groupOf(view), GROUPS[button.dataset.group]?.platforms ?? [])
+  }
+  $('#platforms').classList.toggle('few', tabs.length < 5)
   $('#types').hidden = platforms.length < 2
   if ($('#types').children[0]?.dataset.platform !== platforms[0]) {
     $('#types').replaceChildren(...platforms.map(platform => {
@@ -423,6 +457,7 @@ function accept(suggestion) {
     if (suggestion.title) setField(draft, platform, 'title', suggestion.title)
     if (suggestion.text) setField(draft, platform, 'text', suggestion.text)
     draft.suggestions = draft.suggestions.filter(s => s.id !== suggestion.id)
+    include(draft, platform)
     view = platform
   })
   play('save')
@@ -511,7 +546,7 @@ addEventListener('keydown', event => {
 $('#platforms').onclick = ({ target }) => {
   const group = target.closest('button')?.dataset.group
   if (!group || group === groupOf(view)) return
-  play([...$('#platforms').children].findIndex(b => b.dataset.group === group))
+  play([...$('#platforms').querySelectorAll('[data-group]:not([hidden])')].findIndex(b => b.dataset.group === group))
   pop(target.closest('button').querySelector('.icon'))
   if (group === MAIN) return show(MAIN)
   // Opens the post type already in use, if there is one.
@@ -523,7 +558,29 @@ $('#platforms').append(...[[MAIN, about(MAIN)], ...Object.entries(GROUPS)].map((
   const button = el('button', {}, icon(group === MAIN ? 'i-edit' : 'b-' + group), el('span', {}, label))
   button.dataset.group = group
   return button
-}))
+}), (() => {
+  const button = el('button', { id: 'pick-platforms', title: 'Choose platforms' }, icon('i-tune'))
+  button.setAttribute('aria-label', button.title)
+  button.setAttribute('aria-haspopup', 'menu')
+  button.setAttribute('aria-expanded', 'false')
+  return button
+})())
+$('#pick-platforms').onclick = event => {
+  event.stopPropagation()
+  const all = Object.keys(GROUPS), picked = current(load()).platforms ?? all
+  openMenu(event.currentTarget, all.map(group => ({
+    label: GROUPS[group].label, icon: 'b-' + group, checked: picked.includes(group), stay: true, run: on => pickPlatform(group, on),
+  })), 'Platforms')
+}
+// Planning where a draft goes doesn't count as an edit of it. New drafts start with the same platforms.
+function pickPlatform(group, on) {
+  if (!on && groupOf(view) === group) view = MAIN
+  update(data => {
+    const draft = current(data), all = Object.keys(GROUPS)
+    const picked = (draft.platforms ?? all).filter(g => g !== group)
+    draft.platforms = data.platforms = all.filter(g => picked.includes(g) || on && g === group)
+  })
+}
 
 const typed = ({ target }) => {
   const field = target.dataset.field
@@ -536,7 +593,7 @@ const typed = ({ target }) => {
 function set(field, value) {
   const draft = current(load())
   if (view !== MAIN && (isBlank(draft) || field === 'text' && !draft.text && !Object.keys(draft.variants).length)) leading = true
-  edit(draft => setField(draft, leading ? MAIN : view, field, value), { key: field !== 'image' && `${view} ${field}` })
+  edit(draft => { setField(draft, leading ? MAIN : view, field, value); include(draft, view) }, { key: field !== 'image' && `${view} ${field}` })
 }
 onWrite((text, rich) => edit(draft => {
   setField(draft, MAIN, 'text', text)
@@ -562,26 +619,90 @@ $('#move').onclick = ({ currentTarget }) => openMenu(currentTarget, folderChoice
 
 $('#folder-cancel').onclick = () => $('#folder-dialog').close()
 
-// Dropping a draft on a folder, or on anything in it, moves it there. Anywhere else in the sidebar takes it out.
+// Drafts and folders can be dragged into any order. A line shows where one would go.
+// Over a folder's name a draft goes into it, and between the steps of a sequence it joins that.
+const FOLDER = 'application/x-drafta-folder'
+let dragged = null // { draft: id } or { folder: name }
 const sidebar = $('aside')
-const dropMark = folder => {
-  for (const node of sidebar.querySelectorAll('.drop')) node.classList.remove('drop')
-  folder?.classList.add('drop')
+const mark = (node, name) => {
+  if (node?.classList.contains(name)) return
+  for (const other of sidebar.querySelectorAll('.drop, .above, .below')) other.classList.remove('drop', 'above', 'below')
+  node?.classList.add(name)
+}
+
+// Where it would go: { node, name } to show that, and drop to do it.
+function spotFor({ target, clientY }) {
+  const data = load(), folder = target.closest('.folder'), name = folder?.dataset.folder
+  const isLow = node => { const { top, height } = node.getBoundingClientRect(); return clientY > top + height / 2 }
+  if (dragged.folder) {
+    const names = folders(data).filter(n => n !== dragged.folder)
+    if (name === dragged.folder || !names.length) return
+    const over = folder ?? [...$('#list').querySelectorAll('.folder')].at(-1), low = !folder || isLow(folder)
+    if (over.dataset.folder === dragged.folder) return
+    names.splice(names.indexOf(over.dataset.folder) + low, 0, dragged.folder)
+    return { node: over, name: low ? 'below' : 'above', drop: () => update(data => { data.order = names }) }
+  }
+  const find = (data, id) => data.drafts.find(d => d.id === id), draft = find(data, dragged.draft)
+  if (!draft) return
+  const to = (folder, next) => () => update(data => put(data.drafts, find(data, draft.id), folder, next && find(data, next.id)))
+  const row = target.closest('#list li:not(.folder)'), other = find(data, row?.querySelector('button').dataset.key)
+  if (!other) return folder
+    ? { node: folder, name: 'drop', drop: to(name, first(data.drafts.filter(d => d !== draft && !sequence(data.drafts, draft).includes(d)), name)) }
+    : { node: $('#list'), name: 'drop', drop: to('', null) }
+  if (other === draft) return
+  const low = isLow(row), steps = sequence(data.drafts, other), place = steps.indexOf(other) + low
+  const inside = steps.length > 1 && (steps.includes(draft) || place > 0 && place < steps.length)
+  const spot = { node: row, name: low ? 'below' : 'above' }
+  if (!inside) return { ...spot, drop: to(other.folder, low ? after(data.drafts, other) : other) }
+  const from = steps.indexOf(draft), at = from >= 0 && from < place ? place - 1 : place
+  return at === from ? undefined : { ...spot, drop: () => update(data => join(data.drafts, find(data, draft.id), find(data, other.id), at)) }
 }
 sidebar.ondragover = event => {
-  if (side === 'skills' || !event.dataTransfer.types.includes(DRAGGED)) return
+  if (side === 'skills' || !dragged || ![DRAGGED, FOLDER].some(type => event.dataTransfer.types.includes(type))) return
   event.preventDefault()
-  dropMark(event.target.closest('.folder') ?? $('#list'))
+  const spot = spotFor(event)
+  mark(spot?.node, spot?.name)
 }
-sidebar.ondragleave = ({ relatedTarget }) => { if (!sidebar.contains(relatedTarget)) dropMark() }
-sidebar.ondragend = () => dropMark()
+sidebar.ondragleave = ({ relatedTarget }) => { if (!sidebar.contains(relatedTarget)) mark() }
+addEventListener('dragend', () => { mark(); dragged = null })
 sidebar.ondrop = event => {
-  const id = event.dataTransfer.getData(DRAGGED)
-  if (!id) return
+  if (!dragged) return
   event.preventDefault()
-  dropMark()
+  const spot = spotFor(event)
+  mark()
+  dragged = null
+  if (!spot) return
   play('drop')
-  move([id], event.target.closest('.folder')?.dataset.folder)
+  spot.drop()
+}
+
+// The same from the menu, or with Alt and the arrow keys.
+function shift(id, by) {
+  const { drafts } = load(), next = beside(drafts, drafts.find(d => d.id === id), by)
+  if (next === undefined) return
+  update(data => {
+    const draft = data.drafts.find(d => d.id === id)
+    put(data.drafts, draft, draft.folder, next && data.drafts.find(d => d.id === next.id))
+  })
+  play('drop')
+}
+function shiftFolder(name, by) {
+  const names = folders(load()), at = names.indexOf(name)
+  if (!names[at + by]) return
+  names.splice(at, 1)
+  names.splice(at + by, 0, name)
+  update(data => { data.order = names })
+  play('drop')
+}
+const orderItems = (can, go) => [
+  ...can(-1) ? [{ label: 'Move up', icon: 'i-up', run: () => go(-1) }] : [],
+  ...can(1) ? [{ label: 'Move down', icon: 'i-down', run: () => go(1) }] : [],
+]
+$('#list').onkeydown = event => {
+  const by = { ArrowUp: -1, ArrowDown: 1 }[event.key], key = event.target.dataset.key
+  if (!by || !event.altKey || !key) return
+  event.preventDefault()
+  key.startsWith('folder ') ? shiftFolder(key.slice(7), by) : shift(key, by)
 }
 
 // Dropping a draft on the sequence puts it there.
@@ -757,6 +878,7 @@ $('#list').oncontextmenu = event => {
       { label: closed ? 'Open' : 'Close', icon: 'i-down', run: () => fold(name, !closed) },
       { label: 'New draft here', icon: 'i-plus', run: () => { newDraft(name) } },
       { label: 'Rename', icon: 'i-edit', run: () => openFolder(name) },
+      ...orderItems(by => !!folders(load())[folders(load()).indexOf(name) + by], by => shiftFolder(name, by)),
       null,
       { label: 'Remove folder, keep drafts', icon: 'i-close', run: () => removeFolder(name) },
     ], name)
@@ -768,6 +890,7 @@ $('#list').oncontextmenu = event => {
     { label: draft.date ? 'Change post date' : 'Set post date', icon: 'i-calendar', run: () => { select(draft.id, draft.id === selected ? view : null); pickDate() } },
     ...sequenceItems(draft),
     null,
+    ...orderItems(by => beside(load().drafts, draft, by) !== undefined, by => shift(draft.id, by)),
     { label: 'Move to folder', icon: 'i-folder', items: folderChoices(draft) },
     { label: 'Duplicate', icon: 'i-copy', run: () => duplicate(draft.id) },
     { label: 'Download', icon: 'i-download', items: downloads(draft, content(draft)) },
