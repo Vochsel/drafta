@@ -75,9 +75,17 @@ let drawnList
 function renderList(data, drafts) {
   const item = draft => {
     const waiting = draft.suggestions.length
-    const button = el('button', { onclick: () => select(draft.id), draggable: true },
-      el('strong', {}, heading(draft) || 'Empty draft'),
-      el('small', {}, ...platformIcons(draft), waiting ? `${waiting} suggestion${waiting > 1 ? 's' : ''}` : ''))
+    const name = heading(draft) || 'Empty draft'
+    const [main, ...others] = platformIcons(draft)
+    const button = el('button', { onclick: () => select(draft.id), draggable: true, title: name },
+      main, el('strong', {}, name), el('small', {}, ...others))
+    if (waiting) {
+      const text = `${waiting} suggestion${waiting > 1 ? 's' : ''}`
+      const badge = el('span', { className: 'badge', title: text }, waiting)
+      badge.setAttribute('role', 'img')
+      badge.setAttribute('aria-label', text)
+      button.append(badge)
+    }
     button.dataset.key = draft.id
     button.ondragstart = ({ dataTransfer }) => {
       dataTransfer.setData(DRAGGED, draft.id)
@@ -113,6 +121,7 @@ function renderList(data, drafts) {
   drawnList = drawn
   const focused = $('#list').contains(document.activeElement) && document.activeElement.dataset.key
   $('#list').replaceChildren(...folders(data).map(folder), ...drafts.filter(d => !d.folder).map(item))
+  $('#list > .folder + li:not(.folder)')?.classList.add('loose')
   if (focused) [...$('#list').querySelectorAll('button')].find(b => b.dataset.key === focused)?.focus()
 }
 

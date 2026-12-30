@@ -64,26 +64,46 @@ h1 .mascot { width: 32px; height: 32px; }
 .mascot { flex: none; }
 .mascot.big { width: 148px; height: 120px; }
 .side-list { list-style: none; margin: 0 0 12px; padding: 0; }
-.side-list button { width: 100%; text-align: left; background: none; border-color: transparent; padding: 9px 12px; }
+.side-list li + li { margin-top: 2px; }
+.side-list button { width: 100%; text-align: left; background: none; border: 0; border-radius: 10px; padding: 9px 12px; }
 .side-list button:hover { background: var(--bg); }
 .side-list button[aria-current] { background: var(--tint); }
-.side-list strong { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side-list small { display: flex; align-items: center; gap: 6px; margin-top: 5px; color: var(--dim); }
-.side-list small span { display: flex; }
-.side-list small .icon { width: 13px; height: 13px; }
+.side-list strong { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-list [aria-current] strong { font-weight: 700; }
+.side-list small { display: block; margin-top: 2px; color: var(--dim); }
 
-#list ul { list-style: none; margin: 0 0 6px; padding: 0 0 0 14px; }
-.folder > div { display: flex; border-radius: 8px; }
-#list .name { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; padding: 7px 8px; font-weight: 800; }
-.name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#list .name small { margin: 0; font-weight: 500; }
-.name .icon { transition: rotate .15s; color: var(--dim); }
+/* Every row is one full-width line. Only what is inside it moves in, so highlights line up. */
+#list button { position: relative; display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 6px 10px; }
+#list strong { flex: 1; min-width: 0; }
+#list button span { display: flex; flex: none; }
+#list button > span .icon { width: 15px; height: 15px; }
+#list small { display: flex; gap: 5px; margin: 0; }
+#list small .icon { width: 12px; height: 12px; }
+#list .badge { justify-content: center; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--brand); color: #262238; font-size: 12px; font-weight: 800; line-height: 20px; }
+
+#list ul { position: relative; list-style: none; margin: 2px 0 0; padding: 0; }
+#list ul button { padding-left: 34px; }
+#list ul::before { content: ""; position: absolute; left: 17px; top: 2px; bottom: 2px; width: 1px; background: var(--line); pointer-events: none; }
+.side-list .folder + .folder { margin-top: 8px; }
+.side-list .folder + .loose { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.folder > div { position: relative; }
+#list .name { padding-right: 40px; font-weight: 800; }
+#list .name .icon { width: 15px; height: 15px; transition: rotate .15s; color: var(--dim); }
+#list .name span { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list .name small { position: absolute; right: 14px; font-weight: 600; }
 .name[aria-expanded=false] .icon { rotate: -90deg; }
-.has-current > div { background: var(--tint); }
-#list .change { flex: none; width: auto; padding: 7px 9px; color: var(--dim); opacity: 0; }
-.folder > div:hover .change, #list .change:focus-visible { opacity: 1; }
-@media (hover: none) { #list .change { opacity: 1; } }
-.drop { border-radius: 8px; outline: 2px dashed var(--link); }
+#list .has-current .name { background: var(--tint); }
+/* The edit button takes the place of the count. */
+#list .folder .change { position: absolute; inset: 3px 4px 3px auto; justify-content: center; width: 30px; min-height: 0; padding: 0; border-radius: 8px; color: var(--dim); opacity: 0; }
+#list .change:hover { background: var(--line); color: var(--ink); }
+#list div:hover > .change, #list .change:focus-visible { opacity: 1; }
+#list div:hover > .name small, #list .name:has(+ .change:focus-visible) small { opacity: 0; }
+@media (hover: none) {
+  #list .change { opacity: 1; }
+  #list .name { padding-right: 70px; }
+  #list div > .name small { right: 42px; opacity: 1 !important; }
+}
+.drop { border-radius: 10px; outline: 2px solid var(--link); outline-offset: 1px; background: color-mix(in oklab, var(--link), transparent 92%); }
 
 .avatar { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: light-dark(#cfd6dc, #48505a) center / cover; color: light-dark(#444, #ddd); font: 600 16px/1 system-ui, sans-serif; }
 #me { position: sticky; bottom: 0; margin-top: auto; display: flex; gap: 6px; background: var(--panel); box-shadow: 0 6px 0 10px var(--panel); }
