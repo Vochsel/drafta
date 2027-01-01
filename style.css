@@ -204,6 +204,7 @@ button:has(> .line) { display: inline-flex; align-items: center; gap: 7px; }
 #sequence [aria-current] { background: var(--tint); border-color: var(--brand); }
 #sequence b { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--bg); font-size: 13px; font-weight: 800; }
 #sequence [aria-current] b { background: var(--brand); color: #262238; }
+#sequence b .icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.600; stroke-linecap: round; stroke-linejoin: round; }
 #sequence span { min-width: 0; }
 #sequence :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #sequence strong { font-size: 14px; font-weight: 700; }
