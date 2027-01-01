@@ -137,10 +137,12 @@
       <article id="post"></article>
       <div class="bar">
         <button id="copy" class="strong"><svg class="icon line"><use href="#i-copy"/></svg>Copy text</button>
+        <button id="open" title="Starts a new post there with this text. Nothing is posted until you do."><svg class="icon line"><use href="#i-open"/></svg><span></span></button>
         <button id="copy-ai" title="Copies the draft with instructions. Paste it into any AI and open the link it gives you."><svg class="icon line"><use href="#i-spark"/></svg>Copy for AI</button>
         <button id="image"><svg class="icon line"><use href="#i-image"/></svg><span></span><svg class="icon line more"><use href="#i-down"/></svg></button>
         <button id="download" aria-haspopup="menu"><svg class="icon line"><use href="#i-download"/></svg>Download</button>
       </div>
+      <p id="open-hint" hidden></p>
     </div>
     <div id="history">
       <section id="suggestions" aria-label="Suggestions"></section>
@@ -329,6 +331,7 @@
 <symbol id="i-min" viewBox="0 0 24 24"><path d="M5 19h14"/></symbol>
 <symbol id="i-expand" viewBox="0 0 24 24"><path d="M13 4h7v7M11 20H4v-7M20 4l-7 7M4 20l7-7"/></symbol>
 <symbol id="i-clip" viewBox="0 0 24 24"><path d="M17 7v9.500a5 5 0 01-10 0V6.500a3.500 3.500 0 017 0V16a2 2 0 01-4 0V7.500"/></symbol>
+<symbol id="i-open" viewBox="0 0 24 24"><path d="M13.500 4H20v6.500M20 4l-9 9M9.500 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-3.500"/></symbol>
 <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 7H7.500a5 5 0 000 10H10M14 7h2.500a5 5 0 010 10H14M8 12h8"/></symbol>
 <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14.500c2 2.500 6 2.500 8 0M9 9.500v.5M15 9.500v.5"/></symbol>
 <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.500" y="4.500" width="17" height="15" rx="2"/><path d="M5 17l4.500-5 3 3 2.500-2.500 4 4.500"/></symbol>

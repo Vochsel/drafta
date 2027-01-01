@@ -68,10 +68,13 @@ export function focusWrite() {
   editor.view.focus()
 }
 
-// For pasting into an email with its formatting. Email apps put a gap around paragraphs, so lines are divs.
+// The HTML that goes along with copied text. LinkedIn drops the blank lines of plain text, and of divs. Email apps
+// put a gap around paragraphs, unless they have no margin.
+const line = html => `<p style="margin:0">${html || '<br>'}</p>`
+export const linesOf = text => text.split(/\r\n?|\n/).map(part => line(part.replace(/&/g, '&amp;').replace(/</g, '&lt;'))).join('')
 export function htmlOf(draft) {
-  if (!draft.rich) return null
-  return generateHTML(docOf(draft), [kit]).replace(/<p><\/p>/g, '<div><br></div>').replace(/<(\/?)p>/g, '<$1div>')
+  if (!draft.rich) return linesOf(draft.text)
+  return generateHTML(docOf(draft), [kit]).replace(/<p>(.*?)<\/p>/gs, (_, html) => line(html))
 }
 
 const TOOLS = {

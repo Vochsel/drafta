@@ -30,7 +30,8 @@ const length = text => text.length
 // title is a video title or an email subject. A platform without a limit has no fixed one.
 export const PLATFORMS = {
   x: { label: 'X', limit: 280, count: countX, image: true },
-  linkedin: { label: 'LinkedIn', limit: 3000, count: length, image: true },
+  // LinkedIn has no official link for a new post with text. This one is undocumented and carries no image.
+  linkedin: { label: 'LinkedIn', limit: 3000, count: length, image: true, post: text => `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(text)}` },
   facebook: { label: 'Facebook', limit: 63206, count: length, image: true },
   instagram: { label: 'Instagram post', group: 'instagram', type: 'Post', limit: 2200, count: length, image: true },
   'instagram-story': { label: 'Instagram story', group: 'instagram', type: 'Story', count: length, image: true },

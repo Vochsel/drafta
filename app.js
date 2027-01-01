@@ -10,9 +10,9 @@ import { undo, redo, undoNext, setPlace } from './history.js'
 import { openDates, shortDate, fullDate } from './dates.js'
 import { openMenu, menuPlace } from './menu.js'
 import { $, el, icon, fill, toast, copy, FULL } from './dom.js'
-import { kindOf, drawMedia, togglePlay, stopHidden, shrink, takeMedia, mediaIn, mediaActions, downloadAll, downloadText } from './media.js'
+import { kindOf, drawMedia, togglePlay, stopHidden, shrink, takeMedia, mediaIn, mediaActions, downloadMedia, downloadAll, downloadText } from './media.js'
 import { drawPost, renderAvatars, PROFILE } from './preview.js'
-import { renderWrite, onWrite, focusWrite, htmlOf } from './write.js'
+import { renderWrite, onWrite, focusWrite, htmlOf, linesOf } from './write.js'
 import { play, enter, slide, pop, shake, hop, glide, confetti, tick, reveal, soundOn, setSound } from './juice.js'
 import { renderSkills, newSkill, selectedSkill, pickSkill } from './skills-ui.js'
 import { renderBoard, placeDraft, placed, onOpen, DRAGGED } from './board.js'
@@ -73,6 +73,11 @@ function render() {
   for (const media of document.querySelectorAll('#write .media, #post .media'))
     media.setAttribute('aria-label', kind === 'video' ? 'Play or pause the video' : kind ? 'Change the image' : 'Add an image or video')
   $('#image').hidden = !about(view).image
+  const { label: site, post } = about(view)
+  $('#open').hidden = !post
+  $('#open span').textContent = `Open in ${site}`
+  $('#open-hint').hidden = !post || !kind
+  $('#open-hint').textContent = `${site} can’t take the ${kind} from here, so it downloads too. Add it there with the media button.`
   $('#image span').textContent = kind === 'video' ? 'Video' : kind ? 'Image' : 'Add image or video'
   $('#image').classList.toggle('has', !!kind)
   renderCount(shown)
@@ -818,11 +823,36 @@ const downloads = (draft, shown) => [
   ...mediaActions(shown.image, heading(draft)).slice(0, 1).map(item => ({ ...item, label: kindOf(shown.image) === 'video' ? 'Video' : 'Image', icon: 'i-image' })),
 ]
 $('#download').onclick = ({ currentTarget }) => openMenu(currentTarget, downloads(current(load()), shown()), 'Download')
-$('#copy').onclick = async () => {
+// Emails and documents can take the formatting. Of the social sites, LinkedIn needs HTML to keep blank lines, and
+// others can lose them because of it.
+function htmlFor(text) {
   const draft = current(load())
-  // Emails and documents can take the formatting. Social posts are plain text.
-  const formatted = view === MAIN || about(view).to && shown().text === draft.text
-  if (await copy(shown().text, 'Text copied', formatted && htmlOf(draft))) copied($('#copy'), true)
+  if (view === MAIN || about(view).to && text === draft.text && draft.rich) return htmlOf(draft)
+  return about(view).post && linesOf(text)
+}
+$('#copy').onclick = async () => {
+  const { text } = shown()
+  if (await copy(text, 'Text copied', htmlFor(text))) copied($('#copy'), true)
+}
+// Ctrl/Cmd+C in the post itself.
+$('#post').addEventListener('copy', event => {
+  const { target } = event, text = target.value?.slice(target.selectionStart, target.selectionEnd)
+  const html = text && target.dataset.field === 'text' && about(view).post && linesOf(text)
+  if (!html) return
+  event.preventDefault()
+  event.clipboardData.setData('text/plain', text)
+  event.clipboardData.setData('text/html', html)
+})
+// Servers refuse very long links. The text is on the clipboard as well, for those and for when the link stops working.
+const LONGEST_LINK = 8000
+$('#open').onclick = async () => {
+  const { text, image } = shown(), { label, post } = about(view)
+  const link = post(text), fits = link.length <= LONGEST_LINK
+  await copy(text, fits ? `Opening ${label}. The text is copied too.` : `This text is too long for a link. Paste it into ${label}.`, htmlFor(text))
+  const tab = open(fits ? link : post(''), '_blank')
+  if (!tab) return toast(`The browser blocked ${label}. Allow pop-ups here and try again.`)
+  tab.opener = null
+  if (kindOf(image)) downloadMedia(image, heading(current(load())))
 }
 $('#copy-ai').onclick = async () => {
   if (await copy(promptFor(current(load()), view), 'Copied. Paste it into your AI, then open the link it gives you.')) copied($('#copy-ai'))

@@ -33,6 +33,12 @@ The Draft tab has bold, lists, links and so on, and takes Markdown as you type. 
 - A link shows its address after the words.
 - Bold, italic, strikethrough, headings and quotes become plain words.
 
+## Posting to LinkedIn
+
+"Open in LinkedIn", on the LinkedIn tab, starts a new post there with your text in it. LinkedIn takes no image from a link and ignores pasted ones, so an image or video downloads at the same time, for you to add with LinkedIn's media button. Nothing is posted until you do it there. The link is not an official one, so the text is copied as well, in case it stops working. Texts too long for a link are only copied.
+
+"Copy text" and Ctrl/Cmd+C keep blank lines when you paste into LinkedIn. To keep the bullets of a list, copy from the LinkedIn tab.
+
 "Copy text" keeps the formatting when you copy from Draft, or from Gmail or Outlook while their text is the same as Draft. Using a suggested rewrite on Draft drops bold and the like, because suggestions are plain text.
 
 ## Variations and versions
