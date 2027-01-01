@@ -7,7 +7,7 @@ import { ordered, put, beside, after, first } from './order.js'
 import { sequence, join, leave, together, daysBetween } from './sequence.js'
 import { diff } from './text.js'
 import { undo, redo, undoNext, setPlace } from './history.js'
-import { openDates, shortDate, fullDate } from './dates.js'
+import { openDates, shortDate, fullDate, dayOf } from './dates.js'
 import { openMenu, menuPlace } from './menu.js'
 import { $, el, icon, fill, toast, copy, FULL } from './dom.js'
 import { kindOf, drawMedia, togglePlay, stopHidden, shrink, takeMedia, mediaIn, mediaActions, downloadMedia, downloadAll, downloadText } from './media.js'
@@ -40,9 +40,9 @@ function render() {
   for (const node of document.querySelectorAll('.drafts, .board, .skills')) node.hidden = !node.classList.contains(side)
   if (side === 'skills') return renderSkills()
 
-  const drafts = ordered(data.drafts)
-  if (!drafts.some(d => d.id === selected)) { selected = lastChanged(drafts)[0]?.id; view = null }
-  const draft = drafts.find(d => d.id === selected)
+  const drafts = ordered(data.drafts.filter(d => !d.posted))
+  if (!current(data)) { selected = lastChanged(drafts)[0]?.id; view = null }
+  const draft = current(data)
   view ??= draft && isEmpty(draft) ? variations(draft)[0] ?? MAIN : MAIN
 
   renderList(data, drafts)
@@ -50,6 +50,7 @@ function render() {
 
   $('#editor').hidden = !draft
   $('#empty').hidden = !!draft
+  $('#empty h2').textContent = data.drafts.length ? 'Everything is posted' : 'No drafts yet'
   if (!draft) return
   const shown = content(draft, view)
   $('#draft-name').placeholder = firstLine(draft) || 'Name this draft'
@@ -57,6 +58,9 @@ function render() {
   $('#date span').textContent = draft.date ? fullDate(draft.date) : 'Post date'
   $('#date').classList.toggle('set', !!draft.date)
   $('#date').title = draft.date ? 'Change the post date' : 'Plan when to post this'
+  $('#posted span').textContent = draft.posted ? `Posted ${shortDate(dayOf(draft.posted))}` : 'Mark posted'
+  $('#posted').classList.toggle('set', !!draft.posted)
+  $('#posted').title = draft.posted ? 'Move it back to your drafts' : 'Mark as posted and move it to the archive'
   renderSequence(data, draft)
   renderPlatforms(draft)
   const isMain = view === MAIN
@@ -125,13 +129,14 @@ let drawnList, drawnCount, listed, shownPlace, wasOver = false
 function renderList(data, drafts) {
   // Beside the board, the list is for putting drafts on it.
   const onBoard = side === 'board' && placed()
+  const posted = data.drafts.filter(d => d.posted).sort((a, b) => b.posted - a.posted)
   const item = draft => {
     const waiting = draft.suggestions.length
     const step = sequence(drafts, draft).indexOf(draft)
     const name = nameFor(draft, step)
     const [main = el('span', {}, icon('i-doc')), ...others] = platformIcons(draft)
     const button = el('button', { onclick: () => onBoard ? placeDraft(draft.id) : select(draft.id), draggable: true, title: name },
-      main, el('strong', {}, name), el('small', {}, ...draft.date ? [el('span', { title: `Planned for ${fullDate(draft.date)}` }, shortDate(draft.date))] : [], ...others))
+      main, el('strong', {}, name), el('small', {}, ...draft.posted ? [el('span', {}, shortDate(dayOf(draft.posted)))] : draft.date ? [el('span', { title: `Planned for ${fullDate(draft.date)}` }, shortDate(draft.date))] : [], ...others))
     if (waiting) {
       const text = `${waiting} suggestion${waiting > 1 ? 's' : ''}`
       const badge = el('span', { className: 'badge', title: text }, waiting)
@@ -171,8 +176,20 @@ function renderList(data, drafts) {
     return node
   }
 
+  // What was posted is out of the way, the latest on top.
+  const archive = () => {
+    const toggle = el('button', { className: 'name', onclick: () => { play(data.archive ? 'close' : 'open'); update(data => { data.archive = !data.archive }) } },
+      icon('i-down'), el('span', {}, 'Posted'), el('small', {}, posted.length))
+    toggle.setAttribute('aria-expanded', !!data.archive)
+    toggle.dataset.key = 'archive'
+    const node = el('li', { className: 'archive' }, el('div', {}, toggle))
+    node.classList.toggle('has-current', !data.archive && !onBoard && posted.some(d => d.id === selected))
+    if (data.archive) node.append(el('ul', {}, ...posted.map(item)))
+    return node
+  }
+
   // Rebuilt only when something in it changed, which typing mostly does not.
-  const drawn = JSON.stringify([selected, onBoard && [...onBoard], data.folded, folders(data), drafts.map(d => [d.id, d.folder, d.date, d.series, heading(d), iconsFor(d), d.suggestions.length])])
+  const drawn = JSON.stringify([selected, onBoard && [...onBoard], data.folded, data.archive, folders(data), [...drafts, ...posted].map(d => [d.id, d.posted, d.folder, d.date, d.series, heading(d), iconsFor(d), d.suggestions.length])])
   if (drawn === drawnList) return
   drawnList = drawn
   const focused = $('#list').contains(document.activeElement) && document.activeElement.dataset.key
@@ -180,8 +197,8 @@ function renderList(data, drafts) {
   const rows = () => [...$('#list').querySelectorAll('[data-key]')], places = rows().map(b => b.dataset.key).join()
   const were = drafts.length === drawnCount && new Map(rows().map(b => [b.dataset.key, b.offsetTop]))
   drawnCount = drafts.length
-  $('#list').replaceChildren(...folders(data).map(folder), ...drafts.filter(d => !d.folder).map(item))
-  $('#list > .folder + li:not(.folder)')?.classList.add('loose')
+  $('#list').replaceChildren(...folders(data).map(folder), ...drafts.filter(d => !d.folder).map(item), ...posted.length ? [archive()] : [])
+  $('#list > .folder + li:not(.folder, .archive)')?.classList.add('loose')
   const keys = rows()
   if (were && keys.map(b => b.dataset.key).join() !== places) for (const b of keys) {
     const by = were.get(b.dataset.key) - b.offsetTop
@@ -221,7 +238,7 @@ function renderSequence(data, draft) {
   const steps = sequence(data.drafts, draft), list = $('#sequence')
   list.hidden = steps.length < 2
   $('#follow').hidden = !list.hidden
-  const drawn = JSON.stringify([draft.id, steps.map(d => [d.id, d.date, heading(d)])])
+  const drawn = JSON.stringify([draft.id, steps.map(d => [d.id, d.date, d.posted, heading(d)])])
   if (drawn === drawnSequence) return
   drawnSequence = drawn
   if (list.hidden) return list.replaceChildren()
@@ -232,9 +249,9 @@ function renderSequence(data, draft) {
     const gap = d.date && last ? daysBetween(last, d.date) : null
     const early = gap < 0 || gap === 0 && d.date.length > 10 && last.length > 10 && d.date < last
     if (d.date && !early) last = d.date
-    const when = el('small', { className: early ? 'early' : '' }, !d.date ? 'No date' : shortDate(d.date) + (early ? ', too early' : gap ? `, +${gap} day${gap > 1 ? 's' : ''}` : ''))
+    const when = el('small', { className: early && !d.posted ? 'early' : '' }, d.posted ? `Posted ${shortDate(dayOf(d.posted))}` : !d.date ? 'No date' : shortDate(d.date) + (early ? ', too early' : gap ? `, +${gap} day${gap > 1 ? 's' : ''}` : ''))
     const button = el('button', { draggable: true, title: nameFor(d, i), onclick: () => { if (d.id !== selected) select(d.id, view) } },
-      el('b', {}, i + 1), el('span', {}, el('strong', {}, nameFor(d, i)), when))
+      el('b', {}, d.posted ? icon('i-check') : i + 1), el('span', {}, el('strong', {}, nameFor(d, i)), when))
     button.dataset.key = d.id
     if (d.id === draft.id) button.setAttribute('aria-current', 'step')
     button.ondragstart = event => startDrag(event, d.id)
@@ -507,7 +524,7 @@ function newDraft(folder) {
   play('pop')
   hop()
   // An empty draft that is still around does the job.
-  const empty = load().drafts.find(d => isBlank(d) && !d.series && !d.date && d.folder === folder && !d.versions.length && !d.suggestions.length)
+  const empty = load().drafts.find(d => isBlank(d) && !d.posted && !d.series && !d.date && d.folder === folder && !d.versions.length && !d.suggestions.length)
   const id = empty?.id ?? createDraft().id
   if (folder && !empty) update(data => { data.drafts.find(d => d.id === id).folder = folder }, { quiet: true })
   if (side === 'board') placeDraft(id)
@@ -635,6 +652,9 @@ const mark = (node, name) => {
   node?.classList.add(name)
 }
 
+// Into a place in the list, which for a posted draft means out of the archive.
+const revive = draft => { delete draft.posted; return draft }
+
 // Where it would go: { node, name } to show that, and drop to do it.
 function spotFor({ target, clientY }) {
   const data = load(), folder = target.closest('.folder'), name = folder?.dataset.folder
@@ -649,18 +669,21 @@ function spotFor({ target, clientY }) {
   }
   const find = (data, id) => data.drafts.find(d => d.id === id), draft = find(data, dragged.draft)
   if (!draft) return
-  const to = (folder, next) => () => update(data => put(data.drafts, find(data, draft.id), folder, next && find(data, next.id)))
+  if (target.closest('.archive')) return draft.posted ? undefined : { node: $('#list .archive'), name: 'drop', drop: () => setPosted(draft.id, true) }
+  const to = (folder, next) => () => update(data => put(data.drafts, revive(find(data, draft.id)), folder, next && find(data, next.id)))
   const row = target.closest('#list li:not(.folder)'), other = find(data, row?.querySelector('button').dataset.key)
   if (!other) return folder
     ? { node: folder, name: 'drop', drop: to(name, first(data.drafts.filter(d => d !== draft && !sequence(data.drafts, draft).includes(d)), name)) }
     : { node: $('#list'), name: 'drop', drop: to('', null) }
   if (other === draft) return
   const low = isLow(row), steps = sequence(data.drafts, other), place = steps.indexOf(other) + low
-  const inside = steps.length > 1 && (steps.includes(draft) || place > 0 && place < steps.length)
+  // Posted steps don't show here.
+  const here = steps.filter(d => !d.posted), between = here.indexOf(other) + low
+  const inside = here.length > 1 && (steps.includes(draft) || between > 0 && between < here.length)
   const spot = { node: row, name: low ? 'below' : 'above' }
   if (!inside) return { ...spot, drop: to(other.folder, low ? after(data.drafts, other) : other) }
   const from = steps.indexOf(draft), at = from >= 0 && from < place ? place - 1 : place
-  return at === from ? undefined : { ...spot, drop: () => update(data => join(data.drafts, find(data, draft.id), find(data, other.id), at)) }
+  return at === from && !draft.posted ? undefined : { ...spot, drop: () => update(data => join(data.drafts, revive(find(data, draft.id)), find(data, other.id), at)) }
 }
 sidebar.ondragover = event => {
   if (side === 'skills' || !dragged || ![DRAGGED, FOLDER].some(type => event.dataTransfer.types.includes(type))) return
@@ -741,6 +764,7 @@ strip.oncontextmenu = event => {
   event.preventDefault()
   const draft = load().drafts.find(d => d.id === button.dataset.key)
   openMenu(menuPlace(event, button), [
+    postedItem(draft),
     ...sequenceItems(draft),
     null,
     { label: 'Delete', icon: 'i-trash', danger: true, run: () => removeDraft(draft.id) },
@@ -877,10 +901,31 @@ function removeDraft(id) {
 }
 $('#delete').onclick = () => removeDraft(selected)
 
+// A posted draft leaves the list for the archive, and can come back to where it was.
+function setPosted(id, on) {
+  const wasOpen = id === selected && side === 'drafts', undoIt = undoNext()
+  const active = ordered(load().drafts.filter(d => !d.posted)), at = active.findIndex(d => d.id === id)
+  const next = active[at + 1] ?? active[at - 1]
+  if (on && wasOpen) confetti($('#posted'))
+  update(data => {
+    const draft = data.drafts.find(d => d.id === id)
+    if (on) draft.posted = Date.now()
+    else delete draft.posted
+  })
+  play(on ? 'save' : 'drop')
+  if (on && wasOpen) {
+    if (next) select(next.id)
+    else { selected = view = null; render() }
+  }
+  toast(on ? 'Posted! It’s in the archive now.' : 'Back in your drafts', undoIt)
+}
+$('#posted').onclick = () => setPosted(selected, !current(load()).posted)
+const postedItem = draft => ({ label: draft.posted ? 'Move back to drafts' : 'Mark as posted', icon: draft.posted ? 'i-undo' : 'i-check', run: () => setPosted(draft.id, !draft.posted) })
+
 function duplicate(id) {
   const copy = update(data => {
     const draft = structuredClone(data.drafts.find(d => d.id === id))
-    Object.assign(draft, { id: newId(), updated: Date.now(), name: `${heading(draft) || 'Empty draft'} copy`, suggestions: [] })
+    Object.assign(draft, { id: newId(), updated: Date.now(), name: `${heading(draft) || 'Empty draft'} copy`, suggestions: [], posted: undefined })
     leave(draft)
     data.drafts.push(draft)
     return draft
@@ -914,6 +959,7 @@ $('#list').oncontextmenu = event => {
     ], name)
   }
   openMenu(at, [
+    postedItem(draft),
     ...side === 'board' ? [{ label: 'Open', icon: 'i-doc', run: () => select(draft.id) }]
       : [{ label: 'Put on the board', icon: 'i-board', run: () => { side = 'board'; render(); placeDraft(draft.id) } }],
     { label: 'Rename', icon: 'i-edit', run: () => rename(draft.id) },

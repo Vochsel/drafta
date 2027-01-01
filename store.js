@@ -1,11 +1,12 @@
 // Drafts live in this browser's localStorage and nowhere else.
-// { profile, folded: [names of closed folders], order: [names of folders], platforms: [groups for new drafts], drafts: [draft], skills: [see skills.js] }
+// { profile, folded: [names of closed folders], order: [names of folders], platforms: [groups for new drafts], archive: whether posted drafts show, drafts: [draft], skills: [see skills.js] }
 // draft: {
 //   id, updated, name?,      only for the user, not part of the post
 //   folder?,      a folder is only a name, and exists while a draft is in it
 //   text, title, to, image,      the main version, which the Draft tab shows. image is an id, see files.js
 //   rich?,        the main text with its formatting, see rich.js
 //   date?,        when the user plans to post it, see dates.js
+//   posted?,      when the user marked it as posted, which archives it
 //   series?, step?,      which sequence it is in and where, see sequence.js
 //   rank,         its place in the list, see order.js
 //   platforms?: [group],      the platforms the user picked for it. Without, all of them show
@@ -160,10 +161,10 @@ function moveImages(data, before) {
   }
 }
 
-// In the user's order. Those that were never moved come last, by name.
+// In the user's order. Those that were never moved come last, by name. Posted drafts remember theirs, but show apart.
 export function folders(data) {
   const place = name => (data.order?.indexOf(name) + 1 || Infinity)
-  return [...new Set(data.drafts.map(d => d.folder).filter(Boolean))]
+  return [...new Set(data.drafts.filter(d => !d.posted).map(d => d.folder).filter(Boolean))]
     .sort((a, b) => place(a) - place(b) || a.localeCompare(b, undefined, { numeric: true }))
 }
 

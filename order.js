@@ -14,11 +14,11 @@ export function rankNew(drafts) {
 }
 export const topRank = drafts => Math.min(0, ...drafts.filter(d => d.rank != null).map(d => d.rank)) - 1
 
-// What is in a folder, or in none, as a list of sequences. Most have a single draft.
+// What is in a folder, or in none, as a list of sequences. Most have a single draft. Posted drafts are in no place.
 const groupsIn = (drafts, folder) => {
   const groups = new Map()
   for (const draft of ordered(drafts)) {
-    if ((draft.folder ?? '') !== (folder ?? '')) continue
+    if (draft.posted || (draft.folder ?? '') !== (folder ?? '')) continue
     const key = draft.series ?? draft.id
     groups.set(key, [...groups.get(key) ?? [], draft])
   }
@@ -48,6 +48,7 @@ export function put(drafts, draft, folder, next) {
 
 // The draft that a draft would go before to move one place up or down, null for last, or undefined when it can't.
 export function beside(drafts, draft, by) {
+  if (draft.posted) return
   const groups = groupsIn(drafts, draft.folder), to = groups.findIndex(group => group.includes(draft)) + by
   if (to < 0 || to >= groups.length) return
   return groups[by > 0 ? to + 1 : to]?.[0] ?? null

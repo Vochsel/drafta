@@ -16,6 +16,8 @@ const write = (when, options, language) => read(when).toLocaleString(language, {
 // The year only matters when the date isn't close.
 export const shortDate = when =>
   read(when).toLocaleDateString([], { day: 'numeric', month: 'short', ...Math.abs(read(when) - Date.now()) > 15e9 ? { year: 'numeric' } : {} })
+// The day of a moment, in the user's time zone.
+export const dayOf = time => new Date(time).toLocaleDateString('sv')
 export const fullDate = when => write(when, { weekday: 'short', day: 'numeric', month: 'short', ...timed(when) ? { hour: 'numeric', minute: '2-digit' } : {} }, [])
 
 // The previews are in English, each with its platform's way of writing a date.

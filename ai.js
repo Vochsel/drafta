@@ -3,6 +3,7 @@ import { load, createDraft, suggestEdit, content, variations, about, MAIN, PLATF
 import { sequence, previous } from './sequence.js'
 import { fileOf, dataUrl } from './files.js'
 import { kindOf } from './media.js'
+import { dayOf } from './dates.js'
 import { nameOf, problems, skillFile, createSkill, findSkill } from './skills.js'
 
 const site = () => new URL('.', location.href).href
@@ -73,6 +74,7 @@ const draftShape = object({
   id: string('Draft id'),
   name: string('What the user calls this draft. It is not part of the post.'),
   postDate: string('When the user plans to post it, in their own time zone, such as 2027-01-05 or 2027-01-05T09:00. Drafta itself never posts.'),
+  postedOn: string('The day the user marked it as posted, such as 2027-01-05. Left out for a draft that is not posted yet.'),
   platforms: { type: 'array', items: { type: 'string', enum: Object.keys(GROUPS) }, description: 'The platforms the user picked to post this on. Left out when they did not pick any in particular.' },
   after: string('Id of the draft this one follows up, when it is part of a sequence'),
   ...shown,
@@ -90,7 +92,7 @@ function describe(draft) {
     const { count, limit } = about(platform ?? MAIN)
     return { platform, title: title || undefined, to: to || undefined, text, length: count(text), limit, hasImage: kindOf(image) === 'image', hasVideo: kindOf(image) === 'video' }
   }
-  return JSON.parse(JSON.stringify({ id: draft.id, name: draft.name?.trim() || undefined, postDate: draft.date, platforms: draft.platforms, after: previous(load().drafts, draft)?.id, ...describeAs(draft.platform, MAIN), variations: variations(draft).map(p => describeAs(p)) }))
+  return JSON.parse(JSON.stringify({ id: draft.id, name: draft.name?.trim() || undefined, postDate: draft.date, postedOn: draft.posted && dayOf(draft.posted), platforms: draft.platforms, after: previous(load().drafts, draft)?.id, ...describeAs(draft.platform, MAIN), variations: variations(draft).map(p => describeAs(p)) }))
 }
 
 const skillShape = object({
@@ -130,7 +132,7 @@ const TOOLS = [
   {
     name: 'list_drafts',
     title: 'List drafts',
-    description: 'Get every saved draft (social posts, videos and emails) with its id, platform, full text, length and per-platform variations.',
+    description: 'Get every saved draft (social posts, videos and emails) with its id, platform, full text, length and per-platform variations. Posted ones are included, with postedOn.',
     inputSchema: object({}),
     outputSchema: object({ drafts: { type: 'array', items: draftShape } }),
     readOnly: true,

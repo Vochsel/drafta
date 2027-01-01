@@ -63,6 +63,10 @@ Folders are optional. Use the folder button beside a draft's name to put it in o
 
 Right-click a draft or folder in the sidebar to rename, duplicate, move or delete it.
 
+## Posted drafts
+
+The "Mark posted" button beside a draft's name moves it to the archive, which is the "Posted" group at the end of the sidebar. You can also drag it there. Everything about it is kept. Press the button again, or drag it out, to bring it back to its place. In a sequence, each step is marked on its own.
+
 ## Board
 
 The Board tab is a moodboard without edges. Click a draft in the list, or drag it over, and it becomes a card that looks like its platform. Cards follow their draft.

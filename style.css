@@ -92,7 +92,9 @@ h1 .mascot { width: 32px; height: 32px; }
 #list ul .step::before { left: 41px; }
 .side-list .folder + .folder { margin-top: 8px; }
 .side-list .folder + .loose { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
-.folder > div { position: relative; }
+:is(.folder, .archive) > div { position: relative; }
+.side-list li + .archive { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+#list .archive ul strong { color: var(--dim); }
 #list .name { padding-right: 40px; font-weight: 800; }
 #list .name .icon { width: 15px; height: 15px; transition: rotate .15s; color: var(--dim); }
 #list .name span { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -180,6 +182,9 @@ button:has(> .line) { display: inline-flex; align-items: center; gap: 7px; }
 .welcome { max-width: 460px; margin: 14vh auto 0; text-align: center; color: var(--dim); font-size: 16px; }
 .welcome h2 { margin: 12px 0 0; font-size: 26px; font-weight: 900; color: var(--ink); }
 .welcome p { margin: 8px 0 22px; }
+#posted { padding: 7px 11px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+#posted:hover { background: var(--panel); color: var(--ink); }
+#posted.set { background: var(--tint); color: var(--ink); }
 #date { display: flex; align-items: center; gap: 7px; padding: 7px 11px; font-size: 14px; font-weight: 700; white-space: nowrap; }
 #date:is(:hover, [aria-expanded=true]) { background: var(--panel); color: var(--ink); }
 #date.set { background: var(--tint); color: var(--ink); }
@@ -501,13 +506,13 @@ h1 .mascot { cursor: pointer; }
   #dates:popover-open { display: block; }
   #dates .times { display: flex; contain: none; width: 292px; overflow: auto hidden; border-left: 0; border-top: 1px solid var(--line); }
   #dates .times button { flex: none; width: auto; padding: 8px 11px; }
-  #date:not(.set) span { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
-  #date { padding: 8px; }
+  :is(#date, #posted):not(.set) span { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
+  :is(#date, #posted):not(.set) { padding: 8px; }
   #follow span { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
   #follow { padding: 8px; }
-  #title:has(#date.set) { flex-wrap: wrap; }
-  #title:has(#date.set) #draft-name { flex-basis: 100%; }
-  #date.set { margin-right: auto; }
+  #title:has(.set) { flex-wrap: wrap; }
+  #title:has(.set) #draft-name { flex-basis: 100%; }
+  #title:has(.set) #posted { margin-right: auto; }
   .rows li > div { flex-wrap: wrap; }
   .rows li > div input { flex: 1; min-width: 0; }
   .rows li > div .path { flex-basis: 100%; }
